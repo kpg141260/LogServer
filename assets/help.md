@@ -1,8 +1,8 @@
 # LogScope help
 
-LogScope receives TCP and UDP log messages, displays them in client tabs, and can save them to log files. You can also open existing log files and merge two files by timestamp.
+LogScope receives TCP and UDP event log messages from network devices such as NAS or IoT devices, displays the events in tabs - one for each client, and is able to save the events to log files. You can also open existing log files and merge files by timestamp.
 
-New installations use LogScope configuration and data folders. Existing installations reuse their previous settings and log locations when no LogScope configuration or state exists.
+New installations use LogScope configuration and data folders. Existing installations persist or reuse their settings and locations when a previous configuration or state exists.
 
 ## Start and stop receiving
 

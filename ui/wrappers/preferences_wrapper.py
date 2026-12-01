@@ -76,7 +76,7 @@ class PreferencesDialog(QDialog):
         form = self._tab("Appearance and Startup")
         self.appearance = self._combo((("Follow OS", "system"), ("Dark", "dark"), ("Light", "light")), settings.appearance)
         form.addRow("&Appearance", self.appearance)
-        self.style = self._combo([("OS default", ""), *((style, style) for style in QStyleFactory)], settings.widget_style)
+        self.style = self._combo([("OS default", ""), *((style, style) for style in QStyleFactory.keys())], settings.widget_style)
         form.addRow("Widget &style", self.style)
         for name, label in (("log_font", "Log font"), ("interface_font", "Interface font")):
             button = QPushButton("Choose font...")
@@ -94,9 +94,9 @@ class PreferencesDialog(QDialog):
         form.addRow("Restore window &geometry", self.persist)
         self.auto_start = self._check(settings.auto_start)
         form.addRow("Start &listening on launch", self.auto_start)
+        self.wrap_text = self._check(settings.wrap_text)
         self.wrap_text.setAccessibleName("Wrap log text")
         form.addRow("Wrap log &text", self.wrap_text)
-        self.wrap_text = self._check(settings.wrap_text)
 
     def _font(self, key, button):
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont) if key == "log_font" else self.font()
