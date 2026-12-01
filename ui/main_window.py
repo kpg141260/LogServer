@@ -1,4 +1,4 @@
-__VERSION__ = "0.1.0.14"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +20,24 @@ from ui.help_dialog import HelpDialog
 from ui.log_file import LogFileLoader, LogFileMerger
 from ui.log_view import COLORS, LogView
 from ui.wrappers.preferences_wrapper import PreferencesDialog
+
+
+class _SeverityMenu(QMenu):
+    def mouseReleaseEvent(self, event):
+        action = self.actionAt(event.position().toPoint())
+        if event.button() == Qt.MouseButton.LeftButton and action and action.isEnabled() and action.isCheckable():
+            action.trigger()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        action = self.activeAction()
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter) and action and action.isEnabled() and action.isCheckable():
+            action.trigger()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -301,21 +319,49 @@ class MainWindow(QMainWindow):
         values["severity"].update(SEVERITIES)
         values["protocol"].update(("TCP", "UDP", "APP"))
         for key, label in (("severity", "Severity"), ("ip", "IP"), ("protocol", "Protocol"), ("device", "Device")):
-            menu = self.filter_menu.addMenu(label)
+            if key == "severity":
+                menu = _SeverityMenu(label, self.filter_menu)
+                self.filter_menu.addMenu(menu)
+            else:
+                menu = self.filter_menu.addMenu(label)
             group = QActionGroup(menu)
+            group.setExclusive(key != "severity")
             selected = self.active_log.filters[key]
+            if key == "severity" and isinstance(selected, str):
+                selected = {selected}
             if selected is not None:
-                values[key].add(selected)
+                if key == "severity":
+                    values[key].update(selected)
+                else:
+                    values[key].add(selected)
             for value in (None, *sorted(values[key])):
                 title = "All" if value is None else value or ("(No device)" if key == "device" else "(Unknown)")
                 action = menu.addAction(title)
                 action.setCheckable(True)
-                action.setChecked(value == selected)
                 group.addAction(action)
-                action.triggered.connect(lambda checked, key=key, value=value: self._setFilter(key, value))
+                if key == "severity":
+                    action.setData(value)
+                    action.setChecked(value is None if selected is None else value in selected)
+                    action.triggered.connect(lambda checked, value=value, menu=menu: self._setSeverityFilter(value, checked, menu))
+                else:
+                    action.setChecked(value == selected)
+                    action.triggered.connect(lambda checked, key=key, value=value: self._setFilter(key, value))
         self.filter_menu.addAction("Keyword...", self._keywordFilter)
         self.filter_menu.addSeparator()
         self.filter_menu.addAction("Reset filters", self._resetFilters)
+
+    def _setSeverityFilter(self, value, checked, menu):
+        selected = self.active_log.filters["severity"]
+        selected = {selected} if isinstance(selected, str) else set(selected or ())
+        if value is None:
+            selected.clear()
+        elif checked:
+            selected.add(value)
+        else:
+            selected.discard(value)
+        self._setFilter("severity", selected or None)
+        for action in menu.actions():
+            action.setChecked(not selected if action.data() is None else action.data() in selected)
 
     def _keywordFilter(self):
         view = self.active_log

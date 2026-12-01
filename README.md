@@ -126,7 +126,7 @@ The status bar shows server state, connected TCP client count, received-message 
 
 Type literal text into **Search** in the status bar to highlight matches in the active pane. **Match case** makes the search case-sensitive. The adjacent buttons select the first, previous, next or last visible match; next and previous wrap around. The platform Find shortcut, usually **Ctrl+F** on Linux and Windows or **Command+F** on macOS, focuses Search. Large searches and highlighting update in the background.
 
-The toolbar's **Filter** menu selects severity, IP address, protocol and device. Choose **All** within a category to clear that restriction. Categories combine, so a line must satisfy every active category. Device values are recognized from message metadata, including a leading `|device|` field after a LogServer record header.
+The toolbar's **Filter** menu selects severity, IP address, protocol and device. Under **Severity**, check multiple levels to show messages matching any selected level. The severity menu stays open while you select; press **Esc** or click outside to close it. Choose **All** within a category to clear that restriction; unchecking the last severity also restores **All**. Categories combine, so a line must satisfy every active category. Device values are recognized from message metadata, including a leading `|device|` field after a LogServer record header.
 
 Choose **Filter > Keyword...** for comma-separated literal keywords. A line passes when it contains any keyword, ignoring capitalization; this restriction combines with the other categories. An empty keyword field clears it. The number beside **Filter** counts active categories. **Reset filters** restores all lines in the active view.
 

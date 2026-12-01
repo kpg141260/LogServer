@@ -32,7 +32,7 @@ Use the platform's Find shortcut, usually **Ctrl+F** on Linux and Windows or **C
 
 ## Filter messages
 
-Open **Filter** in the toolbar to choose a severity, IP address, protocol or device. Select **All** within a category to clear that category. Filters combine, so a line must satisfy every active category.
+Open **Filter** in the toolbar to choose severity levels, an IP address, protocol or device. Under **Severity**, check one or more levels; a line passes when it matches any selected level. The severity menu stays open while you select; press **Esc** or click outside to close it. Select **All** within a category to clear that category. Unchecking the last severity also restores **All**. Filters combine, so a line must satisfy every active category.
 
 Choose **Filter > Keyword...** to enter one or more comma-separated keywords. A line passes when it contains any keyword, ignoring capitalization. Keywords are literal text; punctuation is not a regular expression. An empty keyword field clears this filter.
 

@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.26"
+__VERSION__ = "0.9.0.27"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -259,13 +259,19 @@ class LogView(QPlainTextEdit):
     def _filterBlock(self, block):
         data = block.userData()
         fields = data.fields if data else {}
-        visible = all(value is None or fields.get(key) == value for key, value in self.filters.items() if key != "keywords")
+        severity = self.filters["severity"]
+        severities = (severity,) if isinstance(severity, str) else severity
+        visible = severities is None or fields.get("severity") in severities
+        visible = visible and all(value is None or fields.get(key) == value
+                                  for key, value in self.filters.items() if key not in ("severity", "keywords"))
         if visible and self._keyword_pattern:
             visible = self._keyword_pattern.search(block.text()) is not None
         block.setVisible(visible)
         block.setLineCount(max(1, block.layout().lineCount()) if visible else 0)
 
     def setFilters(self, severity=None, ip=None, protocol=None, device=None, keywords=None):
+        if severity is not None and not isinstance(severity, str):
+            severity = frozenset(severity) or None
         words = [word.strip() for word in (keywords or "").split(",") if word.strip()]
         self._keyword_pattern = re.compile("|".join(re.escape(word) for word in words), re.IGNORECASE) if words else None
         self.filters = {"severity": severity, "ip": ip, "protocol": protocol, "device": device,

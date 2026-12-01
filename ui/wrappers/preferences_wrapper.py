@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.26"
+__VERSION__ = "0.9.0.29"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -73,30 +73,30 @@ class PreferencesDialog(QDialog):
 
     def _appearance(self):
         settings = self.draft.general
-        form = self._tab("Appearance and startup")
+        form = self._tab("Appearance and Startup")
         self.appearance = self._combo((("Follow OS", "system"), ("Dark", "dark"), ("Light", "light")), settings.appearance)
         form.addRow("&Appearance", self.appearance)
-        self.style = self._combo([("OS default", ""), *((style, style) for style in QStyleFactory.keys())], settings.widget_style)
+        self.style = self._combo([("OS default", ""), *((style, style) for style in QStyleFactory)], settings.widget_style)
         form.addRow("Widget &style", self.style)
         for name, label in (("log_font", "Log font"), ("interface_font", "Interface font")):
             button = QPushButton("Choose font...")
             button.clicked.connect(lambda checked=False, key=name, target=button: self._font(key, target))
             form.addRow(label, button)
-        self.persist = self._check(settings.persist)
-        form.addRow("Restore window &geometry", self.persist)
-        self.auto_start = self._check(settings.auto_start)
-        form.addRow("Start &listening on launch", self.auto_start)
         self.lines = self._spin(100, 1000000, settings.max_display_lines)
         form.addRow("Display line li&mit", self.lines)
-        self.wrap_text = self._check(settings.wrap_text)
-        self.wrap_text.setAccessibleName("Wrap log text")
-        form.addRow("Wrap log &text", self.wrap_text)
         self.keywords = QLineEdit(settings.keywords)
         self.keywords.setMaxLength(4096)
         form.addRow("Highlight &keywords (comma separated)", self.keywords)
         label = QLabel("Use ^section^ in device messages to emphasize a section. Severity names are colored automatically.")
         label.setWordWrap(True)
         form.addRow(label)
+        self.persist = self._check(settings.persist)
+        form.addRow("Restore window &geometry", self.persist)
+        self.auto_start = self._check(settings.auto_start)
+        form.addRow("Start &listening on launch", self.auto_start)
+        self.wrap_text.setAccessibleName("Wrap log text")
+        form.addRow("Wrap log &text", self.wrap_text)
+        self.wrap_text = self._check(settings.wrap_text)
 
     def _font(self, key, button):
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont) if key == "log_font" else self.font()
@@ -142,8 +142,6 @@ class PreferencesDialog(QDialog):
     def _logging(self):
         settings = self.draft.logging
         form = self._tab("Files")
-        self.logging_enabled = self._check(settings.enabled)
-        form.addRow("&Write received messages to files", self.logging_enabled)
         self.directory = QLineEdit(settings.directory)
         browse = QPushButton("Browse...")
         browse.clicked.connect(self._browse)
@@ -156,15 +154,18 @@ class PreferencesDialog(QDialog):
         form.addRow("File &mode", self.mode)
         self.filename = QLineEdit(settings.summary_file)
         form.addRow("Combined file &name", self.filename)
-        self.rotate = self._check(settings.rotate)
-        form.addRow("&Rotate files", self.rotate)
         self.max_bytes = self._spin(1024, 1073741824, settings.max_bytes)
         form.addRow("Ma&ximum file size (bytes)", self.max_bytes)
         self.backups = self._spin(1, 100, settings.backup_count)
         form.addRow("&Backup count", self.backups)
+        self.logging_enabled = self._check(settings.enabled)
+        form.addRow("&Rotate log files", self.rotate)
+        form.addRow(QLabel("Rotation is based on Maximum file size and Backup count."))
         self.log_level = self._combo([(value.upper(), value) for value in ("debug", "info", "warning", "error", "critical")], settings.level)
+        form.addRow("&Write received messages to log files", self.logging_enabled)
+        self.rotate = self._check(settings.rotate)
         form.addRow("&Application diagnostic level", self.log_level)
-        note = QLabel("All received severities are saved. Existing files are appended. Rotation retains the configured number of backups. Devices sharing an IP share a client log.")
+        note = QLabel("All received severities are saved to file.\nExisting files are appended.\nRotation retains the configured number of backups.\nDevices sharing an IP share a client log.")
         note.setWordWrap(True)
         form.addRow(note)
 

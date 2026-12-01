@@ -186,6 +186,31 @@ class LogFileTest(unittest.TestCase):
             run = next(run for run in block.layout().formats() if run.start <= position < run.start + run.length)
             self.assertEqual(run.format.foreground().color().name(), COLORS[mode][level])
 
+    def test_multiple_severities_keep_file_details_and_independent_pane_settings(self):
+        lines = ["2026-12-01 10:00:00 ERROR failed", "    error detail",
+                 "2026-12-01 10:00:01 WARNING retry", "    warning detail",
+                 "2026-12-01 10:00:02 INFO ready"]
+        path = self.root / "severities.log"
+        path.write_text("\n".join(lines), encoding="utf-8")
+        self.load(path)
+        window = self.window
+        window._setFilter("severity", {"ERROR", "WARNING"})
+        self.assertEqual(visible_text(window.file_log), "\n".join(lines[:4]))
+        window._populateFilters()
+        menu = next(action.menu() for action in window.filter_menu.actions() if action.text() == "Severity")
+        self.assertEqual({action.text() for action in menu.actions() if action.isChecked()}, {"ERROR", "WARNING"})
+        QTest.mouseClick(window.log.viewport(), Qt.MouseButton.LeftButton)
+        self.assertIsNone(window.log.filters["severity"])
+        self.assertEqual(window.filter_button.text(), "Filter")
+        window._setFilter("severity", {"INFO", "DEBUG"})
+        QTest.mouseClick(window.file_log.viewport(), Qt.MouseButton.LeftButton)
+        self.assertEqual(window.filter_button.text(), "Filter (1)")
+        self.assertEqual(visible_text(window.file_log), "\n".join(lines[:4]))
+        window._resetFilters()
+        self.assertEqual(visible_text(window.file_log), "\n".join(lines))
+        self.assertEqual(window.log.filters["severity"], {"INFO", "DEBUG"})
+        self.assertEqual(path.read_text(encoding="utf-8"), "\n".join(lines))
+
     def test_file_dialog_defaults_open_and_cancel(self):
         path = self.root / "dialog.log"
         path.write_text("INFO dialog content", encoding="utf-8")
