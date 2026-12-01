@@ -1,8 +1,10 @@
-__VERSION__ = "0.9.0.24"
+__VERSION__ = "0.9.0.27"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
+
+from core.config import GeneralSettings
 
 
 COLORS = {
@@ -38,6 +40,31 @@ def logColors(dark):
     }
 
 
+def logColorDefaults(dark: bool, palette: QPalette) -> dict[str, str]:
+    theme = "dark" if dark else "light"
+    text, base = palette.text().color().name(), palette.base().color().name()
+    colors = {
+        "find_foreground": text, "find_background": SEARCH_COLORS[theme],
+        "keyword_foreground": COLORS[theme]["section"], "keyword_background": "",
+        "socket_foreground": text, "socket_background": base,
+        "file_foreground": text, "file_background": base,
+    }
+    roles = {level.lower(): color for level, color in COLORS[theme].items() if level != "section"}
+    roles.update(logColors(dark))
+    for role, color in roles.items():
+        colors[f"{role}_foreground"] = color
+        colors[f"{role}_background"] = ""
+    return colors
+
+
+def logColorSettings(settings: GeneralSettings, palette: QPalette) -> dict[str, str]:
+    dark = palette.base().color().lightness() < 128
+    colors = logColorDefaults(dark, palette)
+    overrides = settings.dark_colors if dark else settings.light_colors
+    colors.update((key, value) for key, value in overrides.items() if value)
+    return colors
+
+
 def _refreshPalette(app):
     mode = app._appearance_mode
     if mode == "system":
@@ -46,7 +73,11 @@ def _refreshPalette(app):
             app.setPalette(app._system_palette)
             return
         mode = "dark" if scheme == Qt.ColorScheme.Dark else "light"
-    dark = mode == "dark"
+    app.setPalette(themePalette(mode == "dark"))
+
+
+def themePalette(dark: bool) -> QPalette:
+    app = QApplication.instance()
     palette = QPalette(app.style().standardPalette())
     text, window, base = ("#eeeeee", "#353535", "#313131") if dark else ("#202020", "#efefef", "#e8e8e8")
     colors = {
@@ -60,7 +91,7 @@ def _refreshPalette(app):
         palette.setColor(getattr(QPalette.ColorRole, role), QColor(color))
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#999999" if dark else "#777777"))
-    app.setPalette(palette)
+    return palette
 
 
 def applyAppearance(settings):

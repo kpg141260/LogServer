@@ -1,20 +1,22 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.31"
+__VERSION__ = "0.9.0.34"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-    QFontDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QPushButton, QSpinBox, QStyleFactory, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+    QFontDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QPlainTextEdit, QPushButton, QSpinBox, QStyleFactory, QTableWidget, QTableWidgetItem,
+    QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
-from core.config import ConfigManager
+from core.config import COLOR_ROLES, ConfigManager
 from core.log_format import formatFileMessage
 from core.messages import LogMessage
+from ui.appearance import logColorDefaults, themePalette
 
 
 class PreferencesDialog(QDialog):
@@ -28,6 +30,7 @@ class PreferencesDialog(QDialog):
         self.tabs = QTabWidget()
         root.addWidget(self.tabs)
         self._appearance()
+        self._colors()
         self._socket()
         self._logging()
         self._logFormat()
@@ -107,6 +110,92 @@ class PreferencesDialog(QDialog):
         if accepted:
             setattr(self.draft.general, key, chosen.toString())
             button.setText(f"{chosen.family()}, {chosen.pointSize()} pt")
+
+    def _colors(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        theme_row = QHBoxLayout()
+        label = QLabel("Edit &theme")
+        theme = self.draft.general.appearance
+        if theme == "system":
+            theme = "dark" if self.palette().base().color().lightness() < 128 else "light"
+        self.color_theme = self._combo((("Light", "light"), ("Dark", "dark")), theme)
+        self.color_theme.setAccessibleName("Color theme")
+        label.setBuddy(self.color_theme)
+        theme_row.addWidget(label)
+        theme_row.addWidget(self.color_theme)
+        theme_row.addStretch()
+        layout.addLayout(theme_row)
+        note = QLabel("Choose foreground and background colors, or enter #RRGGBB. Clear a field to use its default. Blank highlight backgrounds leave the underlying color unchanged.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.color_table = QTableWidget(len(COLOR_ROLES), 3)
+        self.color_table.setAccessibleName("Log display colors")
+        self.color_table.setTabKeyNavigation(False)
+        self.color_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.color_table.setHorizontalHeaderLabels(("Element", "Foreground", "Background"))
+        self.color_table.verticalHeader().hide()
+        self.color_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        for column in (1, 2):
+            self.color_table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+        self.color_fields = {}
+        labels = {"find": "Find matches", "keyword": "Keyword matches", "socket": "Socket pane",
+                  "file": "File pane", "ip": "IP address", "time": "Timestamp", "number": "Number", "path": "Path"}
+        for row, role in enumerate(COLOR_ROLES):
+            title = labels.get(role, role.upper())
+            item = QTableWidgetItem(title)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.color_table.setItem(row, 0, item)
+            for column, plane in enumerate(("foreground", "background"), 1):
+                key = f"{role}_{plane}"
+                field = QLineEdit()
+                field.setMaxLength(64)
+                field.setAccessibleName(f"{title} {plane}")
+                self.color_fields[key] = field
+                choose = QToolButton()
+                choose.setText("...")
+                choose.setAccessibleName(f"Choose {title.lower()} {plane}")
+                choose.setToolTip(choose.accessibleName())
+                choose.clicked.connect(lambda checked=False, name=key: self._chooseColor(name))
+                cell = QWidget()
+                controls = QHBoxLayout(cell)
+                controls.setContentsMargins(3, 3, 3, 3)
+                controls.addWidget(field)
+                controls.addWidget(choose)
+                self.color_table.setCellWidget(row, column, cell)
+        self.color_table.resizeRowsToContents()
+        layout.addWidget(self.color_table)
+        self.tabs.addTab(page, "Colors")
+        self._color_theme_name = None
+        self._loadColorTheme()
+        self.color_theme.currentIndexChanged.connect(self._loadColorTheme)
+
+    def _storeColorFields(self):
+        if self._color_theme_name is not None:
+            colors = {key: field.text().strip() for key, field in self.color_fields.items() if field.text().strip()}
+            setattr(self.draft.general, f"{self._color_theme_name}_colors", colors)
+
+    def _loadColorTheme(self):
+        self._storeColorFields()
+        self._color_theme_name = self.color_theme.currentData()
+        overrides = getattr(self.draft.general, f"{self._color_theme_name}_colors")
+        dark = self._color_theme_name == "dark"
+        defaults = logColorDefaults(dark, themePalette(dark))
+        for key, field in self.color_fields.items():
+            field.setText(overrides.get(key, ""))
+            field.setPlaceholderText(defaults[key] or "No fill")
+
+    def _chooseColor(self, key):
+        field = self.color_fields[key]
+        dark = self._color_theme_name == "dark"
+        palette = themePalette(dark)
+        default = logColorDefaults(dark, palette)[key]
+        initial = QColor(field.text() or default or palette.base().color().name())
+        if not initial.isValid():
+            initial = palette.text().color()
+        color = QColorDialog.getColor(initial, self, field.accessibleName())
+        if color.isValid():
+            field.setText(color.name())
 
     def _socket(self):
         settings = self.draft.socket
@@ -208,6 +297,7 @@ class PreferencesDialog(QDialog):
             self.directory.setText(folder)
 
     def accept(self):
+        self._storeColorFields()
         general, socket, logging = self.draft.general, self.draft.socket, self.draft.logging
         general.appearance = self.appearance.currentData()
         general.widget_style = self.style.currentData()

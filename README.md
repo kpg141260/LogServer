@@ -134,11 +134,17 @@ The toolbar's **Filter** menu selects severity, IP address, protocol and device.
 
 Choose **Filter > Keyword...** for comma-separated literal keywords. A line passes when it contains any keyword, ignoring capitalization; this restriction combines with the other categories. An empty keyword field clears it. The number beside **Filter** counts active categories. **Reset filters** restores all lines in the active view.
 
-Search, filters and line numbers affect the display only. Highlight keywords in Preferences add color emphasis; keyword filters hide nonmatching lines.
+Search, filters and line numbers affect the display only. Highlight keywords in Preferences add color emphasis; keyword filters hide nonmatching lines and highlight their matching expressions.
 
 Large log panes show percentage progress along their bottom edge while filtering or highlighting text. Search indexing shows a busy indicator until matches are ready. Each pane manages its own progress, and the indicator disappears when processing finishes.
 
 **Preferences > Appearance and startup > Wrap log text** enables or disables text wrapping in all log panes, including client tabs and file previews. Wrapping is enabled by default and changes apply immediately when preferences are saved. Disabling it allows horizontal scrolling without changing saved log files.
+
+**Preferences > Colors** lets you edit separate **Light** and **Dark** color sets. Select **Edit theme**, then enter foreground/background colors as `#RRGGBB` or use the `...` color picker beside a field. Clearing a field restores its default; a blank highlight background leaves the underlying background unchanged. Switching the theme selector retains your edits without changing the application theme. **OK** saves both sets; **Cancel** discards them.
+
+Color rows cover Find matches, keyword matches, socket panes, file panes, each severity, IP addresses, timestamps, numbers and paths. Keyword colors apply to both Preferences highlight keywords and **Filter > Keyword...** matches. Socket/file foreground colors apply to text without severity or token coloring. File colors also apply to both merge previews. Saving updates existing panes and future client tabs immediately, without changing log contents or saved files. Severity labels retain their foreground color when Find or keywords overlap them; the currently selected Find match uses the normal selection colors.
+
+Defaults are defined in `ui/appearance.py`. Per-user overrides are saved in the `light_colors` and `dark_colors` tables under `[settings]`, with names such as `find_foreground`, `find_background`, `keyword_foreground`, `keyword_background`, `socket_foreground`, `socket_background`, `file_foreground` and `file_background`. Severity and token entries use the same `_foreground`/`_background` suffixes, for example `error_foreground` and `path_background`. Older configuration files use the existing defaults until colors are customized.
 
 ## Open and merge log files
 

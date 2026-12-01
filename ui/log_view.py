@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.30"
+__VERSION__ = "0.9.0.31"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -8,11 +8,12 @@ from itertools import chain
 
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeyEvent, QKeySequence, QPainter, QPalette, QSyntaxHighlighter, QTextBlockUserData, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QPlainTextEdit, QProgressBar, QWidget
+from PySide6.QtWidgets import QApplication, QPlainTextEdit, QProgressBar, QWidget
 
+from core.config import GeneralSettings
 from core.messages import LEVEL, parseMessage
 from core.log_format import DEVICE_HEADER, FORMATTED_HEADER, TIMESTAMP
-from ui.appearance import COLORS, SEARCH_COLORS, logColors
+from ui.appearance import COLORS, logColorSettings
 from ui.log_search import SearchWorker
 
 
@@ -68,6 +69,14 @@ class LogHighlighter(QSyntaxHighlighter):
         self.keywords = re.compile("|".join(re.escape(word) for word in words), re.IGNORECASE) if words else None
         self.view._rehighlight()
 
+    def _style(self, role, original):
+        style = QTextCharFormat(original)
+        style.setForeground(QColor(self.view._colors[f"{role}_foreground"]))
+        background = self.view._colors[f"{role}_background"]
+        if background:
+            style.setBackground(QColor(background))
+        return style
+
     def highlightBlock(self, text):
         offsets = [0]
         for char in text:
@@ -76,39 +85,39 @@ class LogHighlighter(QSyntaxHighlighter):
         def apply(start, end, style):
             self.setFormat(offsets[start], offsets[end] - offsets[start], style)
 
-        dark = self.view.palette().base().color().lightness() < 128
+        dark = QApplication.palette().base().color().lightness() < 128
         colors = COLORS["dark" if dark else "light"]
         header = HEADER.match(text) or FILE_HEADER.match(text) or FORMATTED_HEADER.match(text)
         levels = ("DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY")
         data = self.currentBlock().userData()
         level = header["severity"] if header else data.fields["severity"] if data else ""
         level = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(level.upper(), level.upper())
-        state = levels.index(level) if level in levels else max(0, self.previousBlockState())
+        state = levels.index(level) if level in levels else self.previousBlockState()
         self.setCurrentBlockState(state)
         style = QTextCharFormat()
-        style.setForeground(QColor(colors[levels[state]]))
+        style.setForeground(QColor(self.view._colors[f"{self.view._color_pane}_foreground"]))
+        if state >= 0:
+            style = self._style(levels[state].lower(), style)
         apply(0, len(text), style)
-        token_colors = logColors(dark)
 
         for match in TOKENS.finditer(text):
-            token_style = QTextCharFormat()
-            token_style.setForeground(QColor(token_colors[match.lastgroup]))
+            token_style = self._style(match.lastgroup, self.format(offsets[match.start()]))
             apply(match.start(), match.end(), token_style)
 
-        emphasis = QTextCharFormat()
-        emphasis.setForeground(QColor(colors["section"]))
-        emphasis.setFontWeight(QFont.Weight.Bold)
-
-        for pattern in (self.keywords, SECTION):
+        for pattern in (SECTION, self.keywords, self.view._keyword_pattern):
             if pattern:
                 for match in pattern.finditer(text):
+                    emphasis = QTextCharFormat(self.format(offsets[match.start()]))
+                    if pattern is SECTION:
+                        emphasis.setForeground(QColor(colors["section"]))
+                    else:
+                        emphasis = self._style("keyword", emphasis)
+                    emphasis.setFontWeight(QFont.Weight.Bold)
                     apply(match.start(), match.end(), emphasis)
 
         if self.search:
             for match in self.search.finditer(text):
-                highlight = QTextCharFormat(self.format(offsets[match.start()]))
-                highlight.setBackground(QColor(SEARCH_COLORS["dark" if dark else "light"]))
-                highlight.setForeground(self.view.palette().text())
+                highlight = self._style("find", self.format(offsets[match.start()]))
                 apply(match.start(), match.end(), highlight)
 
         if header:
@@ -140,8 +149,11 @@ class LineNumberArea(QWidget):
 class LogView(QPlainTextEdit):
     focused = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, pane="socket"):
         super().__init__(parent)
+        self._color_pane = pane
+        self._color_settings = GeneralSettings()
+        self._updating_colors = False
         self.setReadOnly(True)
         self.setTextInteractionFlags(self.textInteractionFlags() | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.setAccessibleName("Received log messages")
@@ -172,8 +184,12 @@ class LogView(QPlainTextEdit):
         self.updateRequest.connect(self._updateLineNumberArea)
         self.highlighter = LogHighlighter(self.document(), self)
         self.document().contentsChange.connect(self._searchContentsChanged)
+        self._applyColors()
+        QApplication.instance().paletteChanged.connect(self._applyColors)
 
     def configure(self, settings):
+        self._color_settings = settings
+        self._applyColors()
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth if settings.wrap_text
                              else QPlainTextEdit.LineWrapMode.NoWrap)
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -183,6 +199,21 @@ class LogView(QPlainTextEdit):
         self.document().setMaximumBlockCount(settings.max_display_lines)
         self.highlighter.configure(settings.keywords)
         self._updateLineNumberAreaWidth()
+
+    def _applyColors(self):
+        if self._updating_colors:
+            return
+        self._updating_colors = True
+        try:
+            palette = QPalette(QApplication.palette())
+            self._colors = logColorSettings(self._color_settings, palette)
+            palette.setColor(QPalette.ColorRole.Base, QColor(self._colors[f"{self._color_pane}_background"]))
+            palette.setColor(QPalette.ColorRole.Text, QColor(self._colors[f"{self._color_pane}_foreground"]))
+            self.setPalette(palette)
+        finally:
+            self._updating_colors = False
+        self._rehighlight()
+        self.line_numbers.update()
 
     def appendMessage(self, text, message=None):
         header = HEADER.match(text)
@@ -256,6 +287,7 @@ class LogView(QPlainTextEdit):
         block.setLineCount(max(1, block.layout().lineCount()) if visible else 0)
 
     def setFilters(self, severity=None, ip=None, protocol=None, device=None, keywords=None):
+        previous_keywords = self.filters["keywords"]
         if severity is not None and not isinstance(severity, str):
             severity = frozenset(severity) or None
         words = [word.strip() for word in (keywords or "").split(",") if word.strip()]
@@ -279,6 +311,8 @@ class LogView(QPlainTextEdit):
             if large:
                 self._setProgress("Filtering", None)
         self.document().markContentsDirty(0, self.document().characterCount())
+        if previous_keywords != self.filters["keywords"]:
+            self._rehighlight()
         self.viewport().update()
         self.line_numbers.update()
 
@@ -544,7 +578,6 @@ class LogView(QPlainTextEdit):
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "highlighter"):
-            self._rehighlight()
-            self.line_numbers.update()
+            self._applyColors()
         if event.type() == QEvent.Type.FontChange and hasattr(self, "line_numbers"):
             self._updateLineNumberAreaWidth()

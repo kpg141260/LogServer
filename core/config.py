@@ -1,17 +1,25 @@
 """Validated application preferences and atomic TOML persistence."""
 from __future__ import annotations
-__VERSION__ = "0.9.0.25"
+__VERSION__ = "0.9.0.27"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import copy
 import ipaddress
 import json
 import math
+import re
 import tomllib
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
+
+from core.messages import SEVERITIES
+
+
+COLOR_ROLES = ("find", "keyword", "socket", "file", *(level.lower() for level in reversed(SEVERITIES)),
+               "ip", "time", "number", "path")
+COLOR_KEYS = frozenset(f"{role}_{plane}" for role in COLOR_ROLES for plane in ("foreground", "background"))
 
 
 @dataclass
@@ -25,6 +33,8 @@ class GeneralSettings:
     max_display_lines: int = 10000
     wrap_text: bool = True
     keywords: str = "error,critical,warning,failed,success"
+    light_colors: dict[str, str] = field(default_factory=dict)
+    dark_colors: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -72,6 +82,18 @@ class ApplicationConfig:
 ConfigDraft = ApplicationConfig
 
 
+def _validateColors(settings: GeneralSettings) -> None:
+    for name in ("light_colors", "dark_colors"):
+        colors = getattr(settings, name)
+        if type(colors) is not dict:
+            raise ValueError(f"{name} must be a table of colors.")
+        for key, value in colors.items():
+            if key not in COLOR_KEYS:
+                raise ValueError(f"{name} contains an unknown color: {key}.")
+            if not isinstance(value, str) or (value and not re.fullmatch(r"#[0-9a-fA-F]{6}", value)):
+                raise ValueError(f"{name}.{key} must be #RRGGBB or blank for the default.")
+
+
 def validate(config: ApplicationConfig) -> None:
     defaults = ApplicationConfig()
     for section in ("general", "socket", "logging"):
@@ -93,6 +115,8 @@ def validate(config: ApplicationConfig) -> None:
     
     if len(config.general.keywords) > 4096:
         raise ValueError("Highlight keywords must fit within 4096 characters.")
+
+    _validateColors(config.general)
     
     try:
         ipaddress.ip_address(config.socket.host)
@@ -167,6 +191,7 @@ class ConfigManager(QObject):
                 raise ValueError(f"Unknown {section} settings: {', '.join(sorted(unknown))}")
             for key, value in values.items():
                 setattr(target, key, value)
+        _validateColors(self.config.general)
 
     def createDraft(self) -> ConfigDraft:
         return copy.deepcopy(self.config)
@@ -184,7 +209,10 @@ class ConfigManager(QObject):
         for section, values in draft.to_mapping().items():
             lines.append(f"[{section}]")
             for key, value in values.items():
-                literal = str(value).lower() if isinstance(value, bool) else json.dumps(value, ensure_ascii=False)
+                if isinstance(value, dict):
+                    literal = "{ " + ", ".join(f"{name} = {json.dumps(color)}" for name, color in value.items()) + " }"
+                else:
+                    literal = str(value).lower() if isinstance(value, bool) else json.dumps(value, ensure_ascii=False)
                 lines.append(f"{key} = {literal}")
             lines.append("")
         data = "\n".join(lines).encode("utf-8")

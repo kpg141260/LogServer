@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.27"
+__VERSION__ = "0.9.0.28"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +15,7 @@ from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
 from core.messages import SEVERITIES
 from core.server import LogScope
-from ui.appearance import COLORS, applyAppearance
+from ui.appearance import applyAppearance, logColorSettings
 from ui.help_dialog import HelpDialog
 from ui.log_file import LogFileLoader, LogFileMerger
 from ui.log_view import LogView
@@ -93,7 +93,7 @@ class MainWindow(QMainWindow):
             self.socket_tabs.tabBar().setTabButton(0, side, None)
         self.socket_tabs.tabCloseRequested.connect(self._closeClientTab)
         socket_layout.addWidget(self.socket_tabs)
-        self.file_log = LogView()
+        self.file_log = LogView(pane="file")
         self.file_log.setAccessibleName("Opened log file")
         self.file_log.setPlaceholderText("Use File > Open log file... to load a .log file.")
         
@@ -126,7 +126,7 @@ class MainWindow(QMainWindow):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
             right_layout.addWidget(label)
-        self.second_file_log = LogView()
+        self.second_file_log = LogView(pane="file")
         self.second_file_log.setAccessibleName("Second log file for merging")
         right_layout.addWidget(self.second_file_log)
         self.file_splitter.addWidget(self.file_right_pane)
@@ -491,10 +491,11 @@ class MainWindow(QMainWindow):
 
     def _updateLogLevel(self):
         level = self.manager.config.logging.level
-        dark = self.palette().base().color().lightness() < 128
-        color = COLORS["dark" if dark else "light"].get(level.upper(), COLORS["dark" if dark else "light"]["DEBUG"])
+        colors = logColorSettings(self.manager.config.general, self.palette())
+        color = colors[f"{level}_foreground"]
+        background = colors[f"{level}_background"]
         self.log_level_label.setText(level.lower())
-        self.log_level_label.setStyleSheet(f"color: {color};")
+        self.log_level_label.setStyleSheet(f"color: {color};" + (f" background-color: {background};" if background else ""))
 
     def changeEvent(self, event):
         super().changeEvent(event)
