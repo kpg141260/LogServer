@@ -1,4 +1,4 @@
-__VERSION__ = "0.1.0.2"
+__VERSION__ = "0.9.0.25"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from pathlib import Path
 import sys
@@ -19,7 +19,7 @@ class StartupDialog(QDialog):
         super().__init__(parent)
         self.paths = paths
         self.manager = None
-        self.setWindowTitle("LogServer - Startup setup")
+        self.setWindowTitle("LogScope - Startup setup")
         self.resize(650, 380)
         root = QVBoxLayout(self)
         instructions = QLabel("Confirm where to keep received logs. Configuration and window state use your operating system's application folders. Save and Continue creates missing folders and saves setup.")

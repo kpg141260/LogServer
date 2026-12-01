@@ -1,4 +1,4 @@
-__VERSION__ = "0.1.0.6"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 import sys
 from pathlib import Path
@@ -8,18 +8,18 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtGui import QIcon
-    QCoreApplication.setApplicationName("LogServer")
-    QCoreApplication.setOrganizationName("LogServer")
+    QCoreApplication.setApplicationName("LogScope")
+    QCoreApplication.setOrganizationName("LogScope")
     if argv[:1] == ["--setup"]:
         if len(argv) != 4:
-            raise SystemExit("Usage: log_server.py --setup DATA_DIR CONFIG_DIR STATE_FILE")
+            raise SystemExit("Usage: log_scope.py --setup DATA_DIR CONFIG_DIR STATE_FILE")
         from PySide6.QtWidgets import QApplication, QDialog
 
         from core.startup import StartupPaths
         from ui.startup_dialog import StartupDialog
         app = QApplication([sys.argv[0]])
-        app.setDesktopFileName("logserver")
-        app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logserver.svg")))
+        app.setDesktopFileName("logscope")
+        app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logscope.svg")))
         dialog = StartupDialog(StartupPaths(*(Path(value) for value in argv[1:])))
         return 0 if dialog.exec() == QDialog.DialogCode.Accepted else 2
 
@@ -30,8 +30,8 @@ def main(argv=None):
     from common.logger import ErrorLogger
     from ui.main_window import MainWindow
     app = QApplication([sys.argv[0]])
-    app.setDesktopFileName("logserver")
-    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logserver.svg")))
+    app.setDesktopFileName("logscope")
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logscope.svg")))
     try:
         diagnostic = ErrorLogger(setup.config_manager.config, setup.paths.data_dir)
     except OSError as exc:

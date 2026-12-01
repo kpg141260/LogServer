@@ -1,6 +1,6 @@
 """OS-specific paths and the isolated first-launch setup process."""
 from __future__ import annotations
-__VERSION__ = "0.1.0.4"
+__VERSION__ = "0.9.0.25"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import os
@@ -22,21 +22,30 @@ class StartupPaths:
     state_file: Path
 
     def configPath(self) -> Path:
-        return self.config_dir / "logserver.toml"
+        path = self.config_dir / "logscope.toml"
+        legacy = self.config_dir / "logserver.toml"
+        return legacy if not path.exists() and legacy.is_file() else path
 
 
 def startupPaths() -> StartupPaths:
     locations = QStandardPaths.StandardLocation
 
-    def directory(location):
+    def directory(location, name="LogScope"):
         value = QStandardPaths.writableLocation(location)
         if not value:
             raise OSError("The standard application folder is unavailable.")
-        return Path(value) / "LogServer"
+        return Path(value) / name
 
-    return StartupPaths(directory(locations.GenericDataLocation),
-                        directory(locations.GenericConfigLocation),
-                        directory(locations.GenericStateLocation) / "logserver.state")
+    paths = StartupPaths(directory(locations.GenericDataLocation),
+                         directory(locations.GenericConfigLocation),
+                         directory(locations.GenericStateLocation) / "logscope.state")
+    if not paths.configPath().exists() and not paths.state_file.exists():
+        legacy = StartupPaths(directory(locations.GenericDataLocation, "LogServer"),
+                              directory(locations.GenericConfigLocation, "LogServer"),
+                              directory(locations.GenericStateLocation, "LogServer") / "logserver.state")
+        if legacy.configPath().is_file() or legacy.state_file.is_file():
+            return legacy
+    return paths
 
 
 def setupConfiguration(paths: StartupPaths) -> ConfigManager:
@@ -73,8 +82,8 @@ def installDesktopLauncher() -> Path:
     executable = Path(sys.executable).absolute()
     command = [executable]
     if not getattr(sys, "frozen", False):
-        command.append(root / "log_server.py")
-    icon = root / "assets" / "logserver.svg"
+        command.append(root / "log_scope.py")
+    icon = root / "assets" / "logscope.svg"
     for path in (*command, icon):
         if not path.is_file():
             raise OSError(f"Launcher file is unavailable: {path}")
@@ -91,12 +100,12 @@ def installDesktopLauncher() -> Path:
     # Desktop-entry string escaping is applied before Exec argument quoting.
     command_line = " ".join(quote(path) for path in command).replace("\\", "\\\\")
     icon_path = str(icon).replace("\\", "\\\\")
-    data = ("[Desktop Entry]\nType=Application\nName=LogServer\n"
+    data = ("[Desktop Entry]\nType=Application\nName=LogScope\n"
             "Comment=Receive and view TCP and UDP device logs\n"
             f"Exec={command_line}\nIcon={icon_path}\n"
             "Terminal=false\nCategories=Utility;\nStartupNotify=true\n"
-            "StartupWMClass=LogServer\n").encode("utf-8")
-    destination = data_home / "applications" / "logserver.desktop"
+            "StartupWMClass=LogScope\n").encode("utf-8")
+    destination = data_home / "applications" / "logscope.desktop"
     destination.parent.mkdir(parents=True, exist_ok=True)
     output = QSaveFile(str(destination))
     try:
@@ -133,7 +142,7 @@ def ensureStartup(paths: StartupPaths, *, force: bool = False) -> None:
         return
     root = Path(__file__).resolve().parents[1]
     command = ([sys.executable] if getattr(sys, "frozen", False)
-               else [sys.executable, str(root / "log_server.py")])
+               else [sys.executable, str(root / "log_scope.py")])
     result = subprocess.run([*command, "--setup", str(paths.data_dir),
                              str(paths.config_dir), str(paths.state_file)], check=False)
     if result.returncode == 2:

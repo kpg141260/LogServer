@@ -1,3 +1,5 @@
+__VERSION__ = "0.9.0.26"
+# ruff: noqa: UP025, UP004, I001, F401
 import re
 import sqlite3
 from contextlib import closing
@@ -32,7 +34,7 @@ def mergeLogFiles(paths, destination, interrupted=lambda: False):
     check_destination()
     output = QSaveFile(str(destination))
     try:
-        with TemporaryDirectory(prefix="logserver-merge-") as directory:
+        with TemporaryDirectory(prefix="logscope-merge-") as directory:
             with closing(sqlite3.connect(str(Path(directory) / "records.sqlite"))) as records:
                 records.execute("PRAGMA temp_store=FILE")
                 records.set_progress_handler(lambda: int(interrupted()), 1000)

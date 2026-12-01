@@ -31,7 +31,7 @@ class LogFormatTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.manager = ConfigManager(self.root / "logserver.toml")
+        self.manager = ConfigManager(self.root / "logscope.toml")
         self.manager.config.logging.directory = str(self.root)
         self.message = replace(parseMessage(SOURCE.encode(), ("10.10.0.146", 1234), "tcp", "utf-8"), received=LOCAL)
 

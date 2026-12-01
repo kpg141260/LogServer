@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.29"
+__VERSION__ = "0.9.0.30"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -192,7 +192,7 @@ class PreferencesDialog(QDialog):
         self.format_preview.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.format_preview.setAccessibleName("Saved log message preview")
         form.addRow("Saved message", self.format_preview)
-        note = QLabel("DTS is the originator's time; LTS is LogServer's reception time. Missing originator timestamps are omitted. These options affect saved files after the next Start.")
+        note = QLabel("DTS is the originator's time; LTS is LogScope's reception time. Missing originator timestamps are omitted. These options affect saved files after the next Start.")
         note.setWordWrap(True)
         form.addRow(note)
         self._updateFormatPreview()

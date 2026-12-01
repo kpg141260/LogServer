@@ -1,3 +1,5 @@
+__VERSION__ = "0.9.0.24"
+# ruff: noqa: UP025, UP004, I001, F401
 import logging
 import threading
 
@@ -31,5 +33,5 @@ class SearchWorker(QRunnable):
             if not self.cancelled.is_set():
                 self.signals.finished.emit(self.generation, matches)
         except Exception:
-            logging.getLogger("LogServer").exception("Unexpected failure searching log text")
+            logging.getLogger("LogScope").exception("Unexpected failure searching log text")
             self.signals.finished.emit(self.generation, None)

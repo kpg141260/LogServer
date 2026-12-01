@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.24"
+__VERSION__ = "0.9.0.26"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -8,13 +8,13 @@ import time
 
 from PySide6.QtCore import QEvent, QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QStyle, QTabBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QSplitter, QStyle, QTabBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget
 
 from common.vt import VersionInfo
 from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
 from core.messages import SEVERITIES
-from core.server import LogServer
+from core.server import LogScope
 from ui.appearance import applyAppearance
 from ui.help_dialog import HelpDialog
 from ui.log_file import LogFileLoader, LogFileMerger
@@ -59,7 +59,7 @@ class MainWindow(QMainWindow):
         self.connected_clients = set()
         self._closing = False
         self._stop_time = None
-        self.setWindowTitle(f"LogServer {VERSION}")
+        self.setWindowTitle(f"LogScope {VERSION}")
         self.resize(1000, 650)
         self.setMinimumSize(500, 300)
 
@@ -75,6 +75,10 @@ class MainWindow(QMainWindow):
         self.error.hide()
 
         layout.addWidget(self.error)
+        self.file_progress = QProgressBar()
+        self.file_progress.setAccessibleName("Log file loading progress")
+        self.file_progress.hide()
+        layout.addWidget(self.file_progress)
         self.log = LogView()
         self.socket_pane = QWidget()
         socket_layout = QVBoxLayout(self.socket_pane)
@@ -302,9 +306,9 @@ class MainWindow(QMainWindow):
             info = VersionInfo()
             version = info.version() if info.project_info else "unavailable"
         except (OSError, ValueError, TypeError, AttributeError):
-            logging.getLogger("LogServer").warning("Cannot read application version", exc_info=True)
+            logging.getLogger("LogScope").warning("Cannot read application version", exc_info=True)
             version = "unavailable"
-        QMessageBox.about(self, "About LogServer", f"LogServer {version}\n\n"
+        QMessageBox.about(self, "About LogScope", f"LogScope {version}\n\n"
                           "TCP and UDP log receiver with live client tabs, log-file viewing and timestamp-ordered merging.\n\n"
                           "Built with Python and PySide6.\n\n"
                           "Copyright (c) 2026 Peter Gossler\nMIT License")
@@ -501,7 +505,7 @@ class MainWindow(QMainWindow):
         applyAppearance(config.general)
         for view in (self.log, *self.client_logs.values(), self.file_log, self.second_file_log):
             view.configure(config.general)
-        logging.getLogger("LogServer").setLevel(config.logging.level.upper())
+        logging.getLogger("LogScope").setLevel(config.logging.level.upper())
         self._updateLogLevel()
         if self.server is None:
             settings = config.socket
@@ -524,6 +528,7 @@ class MainWindow(QMainWindow):
 
     def closeLogFile(self):
         self._file_load_cancelled = True
+        self.file_progress.hide()
         if self.file_loader is not None:
             self.file_loader.requestInterruption()
         if self.merge_worker is not None:
@@ -573,6 +578,7 @@ class MainWindow(QMainWindow):
         self.file_loader = LogFileLoader(paths, self.manager.config.general.max_display_lines, self)
         self.file_loader.loaded.connect(loaded)
         self.file_loader.failed.connect(self._fileLoadFailed)
+        self.file_loader.progress.connect(self._fileLoadProgress)
         self.file_loader.finished.connect(self._fileLoadFinished)
         self.open_log_action.setEnabled(False)
         self.merge_log_action.setEnabled(False)
@@ -580,15 +586,28 @@ class MainWindow(QMainWindow):
         self.file_status.setText("Loading log files..." if len(self.file_loader.paths) == 2 else
                                  f"Loading {self.file_loader.path.name}...")
         self.file_status.show()
+        self.file_progress.setRange(0, 100)
+        self.file_progress.setValue(0)
+        self.file_progress.setFormat("Loading log files... %p%")
+        self.file_progress.show()
         try:
             self.file_loader.start()
         except RuntimeError as exc:
             self._fileLoadFailed(str(exc))
             self._fileLoadFinished()
 
+    def _fileLoadProgress(self, path, percent):
+        if self.sender() is not self.file_loader or self._closing or self._file_load_cancelled:
+            return
+        self.file_progress.setFormat(f"Loading {Path(path).name}... %p%")
+        self.file_progress.setValue(percent)
+
     def _fileLoaded(self, result):
         if self._closing or self._file_load_cancelled:
             return
+        self.file_progress.setRange(0, 0)
+        self.file_progress.setFormat("Preparing log preview...")
+        self.file_progress.repaint()
         self._leaveMerge()
         self._setFilePreview(result, self.file_log, self.file_label, self.file_status)
         self._showFilePane()
@@ -618,6 +637,9 @@ class MainWindow(QMainWindow):
     def _mergeFilesLoaded(self, results):
         if self._closing or self._file_load_cancelled:
             return
+        self.file_progress.setRange(0, 0)
+        self.file_progress.setFormat("Preparing log previews...")
+        self.file_progress.repaint()
         self._setFilePreview(results[0], self.file_log, self.file_label, self.file_status)
         self._setFilePreview(results[1], self.second_file_log, self.second_file_label, self.second_file_status)
         self.file_label.setText(f"File 1: {results[0][0]}")
@@ -691,7 +713,7 @@ class MainWindow(QMainWindow):
     def _mergeFailed(self, error):
         if self._closing or self._file_load_cancelled:
             return
-        logging.getLogger("LogServer").warning("Cannot merge log files: %s", error)
+        logging.getLogger("LogScope").warning("Cannot merge log files: %s", error)
         self.merge_status.setText(f"Cannot merge log files: {error}")
         self.merge_status.show()
         if self.file_pane.isHidden():
@@ -715,7 +737,7 @@ class MainWindow(QMainWindow):
         if self._closing or self._file_load_cancelled:
             return
         path = self.file_loader.path
-        logging.getLogger("LogServer").warning("Cannot load log file %s: %s", path, error)
+        logging.getLogger("LogScope").warning("Cannot load log file %s: %s", path, error)
         self.file_status.setText(f"Cannot load {path}: {error}")
         self.file_status.show()
         if self.file_pane.isHidden():
@@ -725,6 +747,7 @@ class MainWindow(QMainWindow):
 
     def _fileLoadFinished(self):
         loader, self.file_loader = self.file_loader, None
+        self.file_progress.hide()
         loader.deleteLater()
         self.open_log_action.setEnabled(True)
         self.merge_log_action.setEnabled(True)
@@ -739,7 +762,7 @@ class MainWindow(QMainWindow):
         self.error.hide()
         self.clients = 0
         try:
-            self.server = LogServer(self.manager.config)
+            self.server = LogScope(self.manager.config)
             self.server.start()
         except (OSError, ValueError, RuntimeError) as exc:
             self.server = None
@@ -757,7 +780,7 @@ class MainWindow(QMainWindow):
             self._status("Stopping")
 
     def _notice(self, level, text):
-        logger = logging.getLogger("LogServer")
+        logger = logging.getLogger("LogScope")
         logger.log(logging.WARNING if level == "WARNING" else logging.ERROR, "%s", text)
         stamp = datetime.now().astimezone().isoformat(timespec="milliseconds")
         self.log.appendMessage(f"{stamp} server APP [{level}] - {text}")

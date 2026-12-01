@@ -1,4 +1,4 @@
-__VERSION__ = "0.1.0.8"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from common.vt import VersionInfo
 vi = VersionInfo()
@@ -14,8 +14,8 @@ VERSION = vi.version() if vi.project_info else "0.1.0.1"
 
 
 def load_config(argv=None) -> ApplicationSetup:
-    parser = argparse.ArgumentParser(description="Cross-platform socket log server")
-    parser.add_argument("-v", "--version", action="version", version=f"LogServer {VERSION}")
+    parser = argparse.ArgumentParser(description="LogScope: cross-platform socket log receiver and viewer")
+    parser.add_argument("-v", "--version", action="version", version=f"LogScope {VERSION}")
     parser.add_argument("--install", action="store_true", help="Open startup setup")
     parser.add_argument("--host", help="Bind IPv4 or IPv6 address")
     parser.add_argument("--port", type=int, help="Listening port")

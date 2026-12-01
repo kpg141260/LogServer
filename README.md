@@ -1,8 +1,8 @@
-# LogServer 0.9.023 (Pre-Release)
+# LogScope 0.9.023 (Pre-Release)
 
 Cross-platform Python/PySide6 desktop log receiver for IoT and other devices. Receives TCP and UDP messages in client tabs, displays colored text, and optionally writes every received severity to combined or per-client files. Open existing log files alongside live traffic, search and filter each pane independently, or merge two files by timestamp.
 
-![LogServer main screen](docs/images/ls_20261120_135647.png)
+![LogScope main screen](docs/images/ls_20261120_135647.png)
 
 ## Download and install from GitHub
 
@@ -12,19 +12,19 @@ Open [GitHub Releases](https://github.com/kpg141260/LogServer/releases), choose 
 | --- | --- | --- |
 | Source code (zip) | Python source code | Available |
 | Source code (tar.gz) | Python source code | Available |
-| `LogServer.tar.gz` | Linux executable package | Available |
-| `LogServer.zip` | Linux executable package | Available |
-| `LogServer-Windos.zip` | Windows executable package | Planned |
-| `LogServer-macOS.tar.gz` | macOS executable package | Planned |
-| `LogServer-macOS.zip` | macOS executable package | Planned |
+| Linux executable archive (.tar.gz) | Linux executable package | Available |
+| Linux executable archive (.zip) | Linux executable package | Available |
+| Windows executable archive (.zip) | Windows executable package | Planned |
+| macOS executable archive (.tar.gz) | macOS executable package | Planned |
+| macOS executable archive (.zip) | macOS executable package | Planned |
 
-The `.zip` extension alone does not identify a Windows package: `LogServer.zip` contains the Linux application. Windows and macOS executable packages will be added to Releases when available.
+The `.zip` extension alone does not identify a Windows package; check the package's target platform. Windows and macOS executable packages will be added to Releases when available. Previously published archives retain their original names; the source commands below describe the current LogScope checkout.
 
 ### Install the Linux executable package
 
-1. Download either `LogServer.tar.gz` or `LogServer.zip` from the release assets.
+1. Download a Linux executable archive from the release assets.
 2. Extract the complete archive into a permanent folder using your archive manager. Keep the executable and its accompanying files together, including the `_internal` folder. A separate Python or pip installation is unnecessary for the executable package.
-3. Open a terminal in the extracted folder containing the `LogServer` executable and launch it with `./LogServer`. If extraction did not preserve executable permissions, run `chmod +x LogServer` first.
+3. Open a terminal in the extracted folder containing the application executable. LogScope builds launch with `./LogScope`; if extraction did not preserve executable permissions, run `chmod +x LogScope` first. Older packages retain their original executable names.
 
 First launch opens setup as described below. Keep the extracted folder for subsequent launches. Executable-package installation has not been verified here.
 
@@ -34,14 +34,14 @@ Install Python 3.11 or newer with pip and virtual-environment support. On Window
 
 1. Download **Source code (zip)** or **Source code (tar.gz)** from the selected release. These contain source files, without a bundled executable or Python environment.
 2. Extract the complete archive into a permanent folder. Use your archive manager; on Windows, ZIP files can be extracted with **Extract All...**.
-3. Open a terminal in the extracted folder containing `log_server.py` and `requirements.txt`, then run the commands for your platform below. The folder name depends on the release tag.
+3. Open a terminal in the extracted folder containing `log_scope.py` and `requirements.txt`, then run the commands for your platform below. The folder name depends on the release tag.
 
 #### Linux and macOS
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python log_server.py
+.venv/bin/python log_scope.py
 ```
 
 If creating the environment reports that pip or venv is unavailable, install your operating system's Python pip/venv support and retry.
@@ -51,22 +51,24 @@ If creating the environment reports that pip or venv is unavailable, install you
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe log_server.py
+.\.venv\Scripts\python.exe log_scope.py
 ```
 
-These commands use the virtual environment directly, so activation is unnecessary. Internet access is required to download dependencies. Keep the extracted application folder; launch LogServer again using the final command for your platform. First launch opens setup as described below. Native Windows and macOS installation has not yet been verified.
+These commands use the virtual environment directly, so activation is unnecessary. Internet access is required to download dependencies. Keep the extracted application folder; launch LogScope again using the final command for your platform. First launch opens setup as described below. Native Windows and macOS installation has not yet been verified.
 
 ## Run from source
 
 Requires Python 3.11 or newer and PySide6 6.12.0. The existing virtual environment can run the application on this Linux checkout:
 
 ```bash
-.venv/bin/python log_server.py
+.venv/bin/python log_scope.py
 ```
 
-For a new environment, install [requirements.txt](requirements.txt) using `python -m pip install -r requirements.txt`, then run `python log_server.py`. On Windows, use the Python executable in your environment, for example `.venv\Scripts\python.exe log_server.py`. Native Windows and macOS execution has not yet been verified.
+For a new environment, install [requirements.txt](requirements.txt) using `python -m pip install -r requirements.txt`, then run `python log_scope.py`. On Windows, use the Python executable in your environment, for example `.venv\Scripts\python.exe log_scope.py`. Native Windows and macOS execution has not yet been verified.
 
-First launch opens setup before the main window. Choose the received-log folder and use **Socket and other preferences** to configure the listener. Configuration and state locations are shown in setup and are chosen through Qt's operating-system standard paths. Subsequent launches reuse saved preferences and, when enabled, window geometry. **File > Preferences...** controls appearance, fonts, display limits, startup behavior, listener settings and received-log files. The listener starts automatically by default; disable this in Preferences to start it manually. `python log_server.py --install` reopens setup without deleting logs.
+First launch opens setup before the main window. Choose the received-log folder and use **Socket and other preferences** to configure the listener. Configuration and state locations are shown in setup and are chosen through Qt's operating-system standard paths. Subsequent launches reuse saved preferences and, when enabled, window geometry. **File > Preferences...** controls appearance, fonts, display limits, startup behavior, listener settings and received-log files. The listener starts automatically by default; disable this in Preferences to start it manually. `python log_scope.py --install` reopens setup without deleting logs.
+
+New installations use LogScope configuration and data folders, with `logscope.toml` preferences and `logscope.state` window/setup state. Existing installations automatically reuse their previous settings and log locations when no LogScope configuration or state exists; files are not moved or rewritten by this compatibility lookup.
 
 The default listener is TCP on `127.0.0.1:5514`. To receive IPv4 devices on your network, set the bind address to `0.0.0.0` in Preferences and permit the selected port through your firewall. For IPv6, use an explicit address such as `::1` or `::`; IPv6 listeners accept IPv6 clients. Select TCP, UDP, or both on the configured port. Start/Stop controls the listener; socket and file changes apply at the next Start. Appearance, fonts, display limit, and keywords apply immediately.
 
@@ -74,9 +76,9 @@ This receiver uses plain sockets without authentication or encryption. Use it on
 
 ## Linux desktop launcher
 
-During startup setup, select **Create Applications menu launcher**, then **Save and Continue**. The option is unchecked by default and needs no administrator access. Open the Applications menu and search for **LogServer**.
+During startup setup, select **Create Applications menu launcher**, then **Save and Continue**. The option is unchecked by default and needs no administrator access. Open the Applications menu and search for **LogScope**.
 
-To add or refresh the launcher later, reopen setup with `python log_server.py --install` from a source installation, or `./LogServer --install` from the executable package folder. Repeat this after moving the application or its Python environment.
+To add or refresh the launcher later, reopen setup with `python log_scope.py --install` from a source installation, or `./LogScope --install` from the executable package folder. Repeat this after moving the application or its Python environment.
 
 ## Device messages
 
@@ -112,7 +114,7 @@ The display colors severity, timestamps, IP addresses, paths, numeric values, co
 
 The **All clients** tab combines incoming messages. Separate client tabs identify the transport, IP address and source port; TCP tabs also show **Connected** or **Disconnected**. Disconnecting or stopping reception preserves displayed messages. Close an individual client tab with its close button; further messages from that client can recreate it. **All clients** stays open.
 
-![LogServer main screen](docs/images/ls_20261120_135647.png)
+![LogScope main screen](docs/images/ls_20261120_135647.png)
 
 Use **View > Socket panel** and **View > File panel** to show or hide the panels. Hiding either panel preserves its contents and does not stop reception. Click a log pane or client tab to target its controls:
 
@@ -128,17 +130,21 @@ The status bar shows server state, connected TCP client count, received-message 
 
 Type literal text into **Search** in the status bar to highlight matches in the active pane. **Match case** makes the search case-sensitive. The adjacent buttons select the first, previous, next or last visible match; next and previous wrap around. The platform Find shortcut, usually **Ctrl+F** on Linux and Windows or **Command+F** on macOS, focuses Search. Large searches and highlighting update in the background.
 
-The toolbar's **Filter** menu selects severity, IP address, protocol and device. Under **Severity**, check multiple levels to show messages matching any selected level. The severity menu stays open while you select; press **Esc** or click outside to close it. Choose **All** within a category to clear that restriction; unchecking the last severity also restores **All**. Categories combine, so a line must satisfy every active category. Device values are recognized from message metadata, including a leading `|device|` field after a LogServer record header.
+The toolbar's **Filter** menu selects severity, IP address, protocol and device. Under **Severity**, check multiple levels to show messages matching any selected level. The severity menu stays open while you select; press **Esc** or click outside to close it. Choose **All** within a category to clear that restriction; unchecking the last severity also restores **All**. Categories combine, so a line must satisfy every active category. Device values are recognized from message metadata, including a leading `|device|` field after a LogScope record header.
 
 Choose **Filter > Keyword...** for comma-separated literal keywords. A line passes when it contains any keyword, ignoring capitalization; this restriction combines with the other categories. An empty keyword field clears it. The number beside **Filter** counts active categories. **Reset filters** restores all lines in the active view.
 
 Search, filters and line numbers affect the display only. Highlight keywords in Preferences add color emphasis; keyword filters hide nonmatching lines.
+
+Large log panes show percentage progress along their bottom edge while filtering or highlighting text. Search indexing shows a busy indicator until matches are ready. Each pane manages its own progress, and the indicator disappears when processing finishes.
 
 **Preferences > Appearance and startup > Wrap log text** enables or disables text wrapping in all log panes, including client tabs and file previews. Wrapping is enabled by default and changes apply immediately when preferences are saved. Disabling it allows horizontal scrolling without changing saved log files.
 
 ## Open and merge log files
 
 Choose **File > Open log file...** to load an existing file into the file panel while socket reception continues. Files are read in the background as UTF-8, accepting a byte-order mark and replacing invalid bytes. The preview retains the last **Display line limit** lines from Preferences and reports omitted older lines. **File > Close log file** clears file previews and hides the panel without modifying source files.
+
+A progress bar above the panels shows file-reading progress, including both files when opening merge previews. It then shows a busy indicator while the previews are prepared, and disappears when loading finishes or is cancelled or fails.
 
 To merge files:
 
@@ -159,7 +165,7 @@ Per-client file names use a stable hash of the socket IP address. Connections fr
 **Preferences > Log Format** controls saved records and shows a live example as you toggle the options:
 
 - **Use originator's timestamp**: enabled by default; labels the peer timestamp `[DTS]` when a leading ISO-style timestamp is available.
-- **Use local timestamp**: disabled by default; adds LogServer's reception timestamp with timezone, labelled `[LTS]`. Both timestamps can be enabled together.
+- **Use local timestamp**: disabled by default; adds LogScope's reception timestamp with timezone, labelled `[LTS]`. Both timestamps can be enabled together.
 - **Add Device IP**: enabled by default.
 - **Add Device Protocol**: disabled by default.
 
@@ -170,8 +176,8 @@ The original leading severity is normalized once as `**SEVERITY** - message`. If
 ## Command-line overrides
 
 ```bash
-python log_server.py --help
-python log_server.py --version
+python log_scope.py --help
+python log_scope.py --version
 ```
 
 `--host`, `--port`, and `--protocol` override saved socket settings for the current run. Saving Preferences persists the settings shown in the dialog.

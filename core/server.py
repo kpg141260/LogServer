@@ -1,6 +1,6 @@
 """Bounded socket reception and file writing outside the GUI thread."""
 from __future__ import annotations
-__VERSION__ = "0.1.0.2"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import copy
@@ -25,7 +25,7 @@ class Client:
     last_seen: float = field(default_factory=time.monotonic)
 
 
-class LogServer:
+class LogScope:
     def __init__(self, config: ApplicationConfig):
         validate(config)
         self.config = copy.deepcopy(config)
@@ -40,7 +40,7 @@ class LogServer:
             raise RuntimeError("Server is already running.")
         self._stop.clear()
         self.failure = ""
-        self.thread = threading.Thread(target=self._run, name="LogServer receiver", daemon=True)
+        self.thread = threading.Thread(target=self._run, name="LogScope receiver", daemon=True)
         self.thread.start()
 
     def stop(self):
@@ -179,7 +179,7 @@ class LogServer:
             self.failure = str(exc)
             self._emit("error", self.failure)
         except Exception:
-            logging.getLogger("LogServer").exception("Unexpected receiver failure")
+            logging.getLogger("LogScope").exception("Unexpected receiver failure")
             self.failure = "Unexpected receiver failure; see application.log for traceback."
             self._emit("error", self.failure)
         finally:

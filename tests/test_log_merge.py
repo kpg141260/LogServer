@@ -266,7 +266,7 @@ class MergeWindowTest(unittest.TestCase):
         self.load_pair()
         window = self.window
         contents = window.file_log.toPlainText(), window.second_file_log.toPlainText()
-        with self.assertLogs("LogServer", level="WARNING") as captured:
+        with self.assertLogs("LogScope", level="WARNING") as captured:
             window.loadMergeFiles((self.first, self.root / "missing.log"))
             pump_until(lambda: window.file_loader is None)
         self.assertNotIn("Traceback", "\n".join(captured.output))
@@ -276,7 +276,7 @@ class MergeWindowTest(unittest.TestCase):
             QTimer.singleShot(0, lambda: next(dialog for dialog in window.findChildren(QFileDialog) if dialog.isVisible()).reject())
             action()
             self.assertEqual((window.file_log.toPlainText(), window.second_file_log.toPlainText()), contents)
-        with self.assertLogs("LogServer", level="WARNING"):
+        with self.assertLogs("LogScope", level="WARNING"):
             window.loadMergeFiles((self.first,))
         self.assertIn("two", window.merge_status.text())
 
@@ -286,7 +286,7 @@ class MergeWindowTest(unittest.TestCase):
         self.second.write_text("INFO missing timestamp\n", encoding="utf-8")
         output = self.root / "merged.log"
         output.write_text("keep previous output", encoding="utf-8")
-        with self.assertLogs("LogServer", level="WARNING") as captured:
+        with self.assertLogs("LogScope", level="WARNING") as captured:
             window.mergeLogFiles(output)
             pump_until(lambda: window.merge_worker is None)
         self.assertNotIn("Traceback", "\n".join(captured.output))

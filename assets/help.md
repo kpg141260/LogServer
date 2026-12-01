@@ -1,6 +1,8 @@
-# LogServer help
+# LogScope help
 
-LogServer receives TCP and UDP log messages, displays them in client tabs, and can save them to log files. You can also open existing log files and merge two files by timestamp.
+LogScope receives TCP and UDP log messages, displays them in client tabs, and can save them to log files. You can also open existing log files and merge two files by timestamp.
+
+New installations use LogScope configuration and data folders. Existing installations reuse their previous settings and log locations when no LogScope configuration or state exists.
 
 ## Start and stop receiving
 
@@ -23,6 +25,8 @@ Close a client tab with its close button. **All clients** stays open. A client t
 Use **View > Socket panel** and **View > File panel** to show or hide each panel. Hiding a panel preserves its contents and does not stop reception. Click a log pane or client tab to make it the target of Search, Filter, Clear display and Line numbers.
 
 **Clear display** clears the active log view. It does not delete saved files. Display history is limited by **Display line limit** in Preferences; saved logs are independent of this limit.
+
+A progress bar above the panels shows how much of the selected file has been read. When opening two merge previews, it covers both files. A busy indicator appears while previews are prepared. The bar disappears after loading finishes, is cancelled or fails.
 
 ## Keyboard shortcuts
 
@@ -54,6 +58,8 @@ Open **Filter** in the toolbar to choose severity levels, an IP address, protoco
 Choose **Filter > Keyword...** to enter one or more comma-separated keywords. A line passes when it contains any keyword, ignoring capitalization. Keywords are literal text; punctuation is not a regular expression. An empty keyword field clears this filter.
 
 Keyword filtering combines with the other categories. The number beside Filter counts active categories. **Reset filters** restores all lines in the active pane. Each pane retains its own filters, and filters do not alter saved files.
+
+For large logs, percentage progress appears along the bottom of the affected pane while filters or text highlights are applied. Search indexing shows a busy indicator until matching finishes. Progress disappears when the work completes; each pane tracks its own work.
 
 The keywords in **Preferences > Appearance and startup** add color emphasis. Use **Filter > Keyword...** to hide nonmatching lines.
 

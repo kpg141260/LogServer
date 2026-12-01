@@ -1,6 +1,6 @@
 """Append-only device logs with optional rotation and bounded open files."""
 from __future__ import annotations
-__VERSION__ = "0.1.0.3"
+__VERSION__ = "0.1.0.25"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import hashlib
@@ -84,7 +84,7 @@ class DiagnosticHandler(RotatingFileHandler):
 class ErrorLogger:
     def __init__(self, config, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
-        self.logger = logging.getLogger("LogServer")
+        self.logger = logging.getLogger("LogScope")
         self.logger.setLevel(config.logging.level.upper())
         self.logger.propagate = False
         self.handler = DiagnosticHandler(directory / "application.log", mode="a", encoding="utf-8",

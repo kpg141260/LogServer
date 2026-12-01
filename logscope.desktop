@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LogScope
+Comment=Receive and view TCP and UDP device logs
+Exec="$HOME/Development/Python/LogServer/.venv/bin/python" "$HOME/Development/Python/LogServer/log_scope.py"
+Icon=$HOME/Development/Python/LogServer/assets/logscope.svg
+Terminal=false
+Categories=Development;
+StartupNotify=true

@@ -2,10 +2,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Debug LogServer",
+            "name": "Python: Debug LogScope",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/log_server.py",
+            "program": "${workspaceFolder}/log_scope.py",
             "cwd": "${workspaceFolder}",
             "python": "${workspaceFolder}/.venv/bin/python",
             "pythonArgs": ["-Xfrozen_modules=off"],

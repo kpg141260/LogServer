@@ -146,7 +146,7 @@ class LogFileTest(unittest.TestCase):
         QTimer.singleShot(0, lambda: next(dialog for dialog in self.window.findChildren(QFileDialog) if dialog.isVisible()).reject())
         self.window.open_log_action.trigger()
         self.assertTrue(self.window.file_pane.isHidden())
-        with self.assertLogs("LogServer", level="WARNING"):
+        with self.assertLogs("LogScope", level="WARNING"):
             self.load(self.root / "missing.log")
         self.assertTrue(self.window.file_pane.isHidden())
         self.assertFalse(self.window.pane_selector.model().item(1).isEnabled())
@@ -163,7 +163,7 @@ class LogFileTest(unittest.TestCase):
         action = next(action for action in window.menuBar().actions()[0].menu().actions()
                       if action.text() == "Close log file")
         self.assertFalse(action.isEnabled())
-        with self.assertLogs("LogServer", level="WARNING"):
+        with self.assertLogs("LogScope", level="WARNING"):
             self.load(self.root / "missing.log")
         self.assertFalse(action.isEnabled())
         window.log.appendMessage("INFO socket retained")
@@ -281,7 +281,7 @@ class LogFileTest(unittest.TestCase):
         path.write_text("WARNING keep this file", encoding="utf-8")
         self.load(path)
         label = self.window.file_label.text()
-        with self.assertLogs("LogServer", level="WARNING") as captured:
+        with self.assertLogs("LogScope", level="WARNING") as captured:
             self.load(self.root / "missing.log")
             self.load(self.root)
         self.assertEqual(self.window.file_log.toPlainText(), "WARNING keep this file")

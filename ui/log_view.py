@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.29"
+__VERSION__ = "0.9.0.32"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -8,7 +8,7 @@ from itertools import chain
 
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, QThreadPool, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeyEvent, QKeySequence, QPainter, QPalette, QSyntaxHighlighter, QTextBlockUserData, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QPlainTextEdit, QWidget
+from PySide6.QtWidgets import QPlainTextEdit, QProgressBar, QWidget
 
 from core.messages import LEVEL, parseMessage
 from core.log_format import DEVICE_HEADER, FORMATTED_HEADER, TIMESTAMP
@@ -86,7 +86,7 @@ class LogHighlighter(QSyntaxHighlighter):
     def configure(self, keywords):
         words = [word.strip() for word in keywords.split(",") if word.strip()]
         self.keywords = re.compile("|".join(re.escape(word) for word in words), re.IGNORECASE) if words else None
-        self.rehighlight()
+        self.view._rehighlight()
 
     def highlightBlock(self, text):
         offsets = [0]
@@ -181,6 +181,11 @@ class LogView(QPlainTextEdit):
         self._highlight_timer.setSingleShot(True)
         self._highlight_timer.timeout.connect(self._highlightSearchBatch)
         self._highlight_block = None
+        self._progress = {}
+        self._progress_display = None
+        self.progress = QProgressBar(self.viewport())
+        self.progress.setAccessibleName("Log text processing progress")
+        self.progress.hide()
         self.line_numbers = LineNumberArea(self)
         self.line_numbers.hide()
         self.blockCountChanged.connect(self._updateLineNumberAreaWidth)
@@ -254,7 +259,7 @@ class LogView(QPlainTextEdit):
             self._filterBlock(block)
             block = block.next()
         self.document().markContentsDirty(0, self.document().characterCount())
-        self.highlighter.rehighlight()
+        self._rehighlight()
         self.moveCursor(QTextCursor.MoveOperation.Start)
 
     def _filterBlock(self, block):
@@ -277,10 +282,22 @@ class LogView(QPlainTextEdit):
         self._keyword_pattern = re.compile("|".join(re.escape(word) for word in words), re.IGNORECASE) if words else None
         self.filters = {"severity": severity, "ip": ip, "protocol": protocol, "device": device,
                         "keywords": keywords if words else None}
+        large = self.blockCount() > 500
+        if large:
+            self._setProgress("Filtering", 0)
+        next_update = time.monotonic() + 0.05
         block = self.document().firstBlock()
-        while block.isValid():
-            self._filterBlock(block)
-            block = block.next()
+        try:
+            while block.isValid():
+                self._filterBlock(block)
+                block = block.next()
+                if large and time.monotonic() >= next_update:
+                    percent = block.blockNumber() * 100 // self.blockCount() if block.isValid() else 100
+                    self._setProgress("Filtering", percent)
+                    next_update = time.monotonic() + 0.05
+        finally:
+            if large:
+                self._setProgress("Filtering", None)
         self.document().markContentsDirty(0, self.document().characterCount())
         self.viewport().update()
         self.line_numbers.update()
@@ -301,6 +318,10 @@ class LogView(QPlainTextEdit):
         self.highlighter.search = re.compile(re.escape(text), 0 if match_case else re.IGNORECASE) if text else None
         self._pending_navigation = None
         self._invalidateSearch()
+        self._rehighlight()
+
+    def _rehighlight(self):
+        self._setProgress("Highlighting", 0 if self.blockCount() > 500 else None)
         self._highlight_block = self.document().firstBlock()
         self._highlightSearchBatch()
 
@@ -311,7 +332,9 @@ class LogView(QPlainTextEdit):
             self._search_worker.cancelled.set()
             self._search_worker = None
         self._search_timer.stop()
-        if self.search_text and self.blockCount() > 500:
+        large_search = self.search_text and self.blockCount() > 500
+        self._setProgress("Searching", -1 if large_search else None)
+        if large_search:
             self._search_timer.start(delay)
 
     def _searchContentsChanged(self, position, removed, added):
@@ -334,7 +357,39 @@ class LogView(QPlainTextEdit):
             cursor.endEditBlock()
         self._highlight_block = block
         if block is not None and block.isValid():
+            if "Highlighting" in self._progress:
+                self._setProgress("Highlighting", block.blockNumber() * 100 // self.blockCount())
             self._highlight_timer.start(0)
+        else:
+            self._setProgress("Highlighting", None)
+
+    def _setProgress(self, operation, percent):
+        if percent is None:
+            self._progress.pop(operation, None)
+        else:
+            self._progress[operation] = percent
+        if not self._progress:
+            self._progress_display = None
+            self.progress.hide()
+            return
+        operation = next(reversed(self._progress))
+        percent = self._progress[operation]
+        if self._progress_display == (operation, percent):
+            return
+        self._progress_display = operation, percent
+        self.progress.setRange(0, 0 if percent < 0 else 100)
+        self.progress.setValue(max(0, percent))
+        self.progress.setFormat(f"{operation}..." + (" %p%" if percent >= 0 else ""))
+        self.progress.setAccessibleName(f"{operation} log text")
+        self._positionProgress()
+        self.progress.show()
+        self.progress.raise_()
+        self.progress.repaint()
+
+    def _positionProgress(self):
+        rect = self.viewport().rect()
+        rect.setTop(max(0, rect.height() - self.progress.sizeHint().height()))
+        self.progress.setGeometry(rect)
 
     def _startSearch(self):
         if not self.highlighter.search:
@@ -349,6 +404,7 @@ class LogView(QPlainTextEdit):
         if generation != self._search_generation:
             return
         self._search_worker = None
+        self._setProgress("Searching", None)
         self._search_matches = matches if matches is not None else []
         if self._pending_navigation is not None:
             direction = self._pending_navigation
@@ -478,6 +534,8 @@ class LogView(QPlainTextEdit):
         rect = self.contentsRect()
         self.line_numbers.setGeometry(QRect(rect.left(), rect.top(), width, rect.height()))
         self.line_numbers.update()
+        if hasattr(self, "progress"):
+            self._positionProgress()
 
     def _updateLineNumberArea(self, rect, dy):
         if dy:
@@ -506,7 +564,7 @@ class LogView(QPlainTextEdit):
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "highlighter"):
-            self.highlighter.rehighlight()
+            self._rehighlight()
             self.line_numbers.update()
         if event.type() == QEvent.Type.FontChange and hasattr(self, "line_numbers"):
             self._updateLineNumberAreaWidth()

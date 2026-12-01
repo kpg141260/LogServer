@@ -38,8 +38,8 @@ class StartupLauncherTest(unittest.TestCase):
         root = self.root / 'source $cash "quote" `tick` \\ %f 雨'
         (root / "core").mkdir(parents=True)
         (root / "assets").mkdir()
-        (root / "assets" / "logserver.svg").touch()
-        (root / "log_server.py").touch()
+        (root / "assets" / "logscope.svg").touch()
+        (root / "log_scope.py").touch()
         interpreter = self.root / "virtual environment" / "bin" / "python"
         interpreter.parent.mkdir(parents=True)
         interpreter.symlink_to(sys.executable)
@@ -47,13 +47,13 @@ class StartupLauncherTest(unittest.TestCase):
                 patch("core.startup.sys.executable", str(interpreter)), \
                 patch("core.startup.sys.frozen", False, create=True):
             path = installDesktopLauncher()
-        self.assertEqual(path, self.root / "desktop data" / "applications" / "logserver.desktop")
+        self.assertEqual(path, self.root / "desktop data" / "applications" / "logscope.desktop")
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
         text = path.read_text(encoding="utf-8")
         escaped = str(root).replace("\\", "\\\\\\\\").replace('"', '\\\\"')
         escaped = escaped.replace("$", "\\\\$").replace("`", "\\\\`").replace("%", "%%")
-        self.assertIn(f'Exec="{interpreter}" "{escaped}/log_server.py"\n', text)
-        self.assertIn(f'Icon={str(root).replace(chr(92), chr(92) * 2)}/assets/logserver.svg\n', text)
+        self.assertIn(f'Exec="{interpreter}" "{escaped}/log_scope.py"\n', text)
+        self.assertIn(f'Icon={str(root).replace(chr(92), chr(92) * 2)}/assets/logscope.svg\n', text)
         self.assertIn("Terminal=false\n", text)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux launcher executable paths")
@@ -71,21 +71,21 @@ class StartupLauncherTest(unittest.TestCase):
         bundle = self.root / "package"
         resources = bundle / "_internal"
         (resources / "assets").mkdir(parents=True)
-        (resources / "assets" / "logserver.svg").touch()
-        (bundle / "LogServer").touch()
+        (resources / "assets" / "logscope.svg").touch()
+        (bundle / "LogScope").touch()
         with patch("core.startup.__file__", str(resources / "core" / "startup.py")), \
-                patch("core.startup.sys.executable", str(bundle / "LogServer")), \
+                patch("core.startup.sys.executable", str(bundle / "LogScope")), \
                 patch("core.startup.sys.frozen", True, create=True):
             text = installDesktopLauncher().read_text()
-        self.assertIn(f'Exec="{bundle}/LogServer"\n', text)
-        self.assertIn(f"Icon={resources}/assets/logserver.svg\n", text)
-        self.assertNotIn("log_server.py", text)
+        self.assertIn(f'Exec="{bundle}/LogScope"\n', text)
+        self.assertIn(f"Icon={resources}/assets/logscope.svg\n", text)
+        self.assertNotIn("log_scope.py", text)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux XDG paths")
     def test_empty_xdg_uses_home_and_relative_xdg_is_rejected(self):
         with patch.dict(os.environ, {"XDG_DATA_HOME": ""}), patch("core.startup.Path.home", return_value=self.root):
             path = installDesktopLauncher()
-        self.assertEqual(path, self.root / ".local" / "share" / "applications" / "logserver.desktop")
+        self.assertEqual(path, self.root / ".local" / "share" / "applications" / "logscope.desktop")
         with patch.dict(os.environ, {"XDG_DATA_HOME": "relative"}):
             with self.assertRaisesRegex(ValueError, "absolute path"):
                 installDesktopLauncher()
@@ -136,7 +136,7 @@ class StartupLauncherTest(unittest.TestCase):
         dialog.accept()
         self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
         self.assertEqual(setupReason(self.paths), "")
-        path = self.root / "desktop data" / "applications" / "logserver.desktop"
+        path = self.root / "desktop data" / "applications" / "logscope.desktop"
         self.assertTrue(path.is_file())
 
 

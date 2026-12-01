@@ -22,7 +22,7 @@ from core.config import ConfigManager, validate
 from core.config_loader import VERSION, load_config
 from core.messages import parseMessage
 from core.runtime import ApplicationSetup
-from core.server import LogServer
+from core.server import LogScope
 from core.startup import (
     StartupPaths,
     completeSetup,
@@ -83,7 +83,7 @@ class ProjectTest(unittest.TestCase):
         return config
 
     def start(self, config=None):
-        self.server = LogServer(config or self.configured())
+        self.server = LogScope(config or self.configured())
         self.server.start()
         self.event("started")
         return self.server
@@ -123,7 +123,7 @@ class ProjectTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as cancelled:
                 ensureStartup(self.paths)
         self.assertEqual(cancelled.exception.code, 0)
-        run.assert_called_once_with([sys.executable, str(ROOT / "log_server.py"), "--setup",
+        run.assert_called_once_with([sys.executable, str(ROOT / "log_scope.py"), "--setup",
                                      str(self.paths.data_dir), str(self.paths.config_dir), str(self.paths.state_file)],
                                     check=False)
         self.assertFalse(self.paths.configPath().exists())
@@ -217,8 +217,8 @@ class ProjectTest(unittest.TestCase):
                     validate(config)
 
     def test_cli_help_and_version_without_gui_or_setup(self):
-        for argument, expected in (("--help", "--protocol"), ("--version", f"LogServer {VERSION}")):
-            result = subprocess.run([sys.executable, str(ROOT / "log_server.py"), argument],
+        for argument, expected in (("--help", "--protocol"), ("--version", f"LogScope {VERSION}")):
+            result = subprocess.run([sys.executable, str(ROOT / "log_scope.py"), argument],
                                     cwd=self.root, text=True, capture_output=True, timeout=5)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(expected, result.stdout)
@@ -301,7 +301,7 @@ class ProjectTest(unittest.TestCase):
             occupied.listen()
             config = self.configured()
             config.socket.port = occupied.getsockname()[1]
-            self.server = LogServer(config)
+            self.server = LogScope(config)
             self.server.start()
             error = self.event("error")
             self.assertTrue(error)
@@ -313,7 +313,7 @@ class ProjectTest(unittest.TestCase):
         bad = self.root / "not-a-folder"
         bad.write_text("keep")
         config.logging.directory = str(bad)
-        self.server = LogServer(config)
+        self.server = LogScope(config)
         self.server.start()
         self.assertTrue(self.event("error"))
         self.server.thread.join(3)

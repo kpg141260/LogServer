@@ -559,7 +559,7 @@ class LogControlsTest(unittest.TestCase):
         self.assertTrue(dialog.isVisible())
         self.assertFalse(dialog.isModal())
         text = dialog.browser.toPlainText()
-        for heading in ("LogServer help", "Search", "Filter messages", "Merge two log files"):
+        for heading in ("LogScope help", "Search", "Filter messages", "Merge two log files"):
             self.assertIn(heading, text)
         window.search.setText("still usable")
         self.assertEqual(window.log.search_text, "still usable")
@@ -581,7 +581,7 @@ class LogControlsTest(unittest.TestCase):
             with self.subTest(contents=contents):
                 if contents is not None:
                     path.write_bytes(contents)
-                with self.assertLogs("LogServer", level="WARNING"):
+                with self.assertLogs("LogScope", level="WARNING"):
                     dialog.loadHelp()
                 self.assertIn("Cannot read the help file", dialog.browser.toPlainText())
         path.write_text("# Test guide\n\nRecovered help content.", encoding="utf-8")
@@ -608,8 +608,8 @@ class LogControlsTest(unittest.TestCase):
         self.assertEqual(len(observed), 2)
         for is_message_box, title, text in observed:
             self.assertTrue(is_message_box)
-            self.assertEqual(title, "About LogServer")
-            self.assertIn(f"LogServer {expected}", text)
+            self.assertEqual(title, "About LogScope")
+            self.assertIn(f"LogScope {expected}", text)
             self.assertIn("Peter Gossler", text)
             self.assertIn("MIT License", text)
 
