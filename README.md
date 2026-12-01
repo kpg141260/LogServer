@@ -122,7 +122,7 @@ Use **View > Socket panel** and **View > File panel** to show or hide the panels
 - **View > Line numbers** toggles line numbers for that view.
 - Search and filters retain separate settings for each view, including both merge previews.
 
-Focus a log pane to use keyboard navigation and selection. **Home** or **Ctrl+Up** jumps to its first visible line; **End** or **Ctrl+Down** jumps to its last. Arrow keys move the cursor, and **Shift+Arrow** extends the selection. **PgUp/PgDn** or **Alt+Up/Down** moves by a page. **Ctrl+X** and **Ctrl+C** both copy the selection while preserving the log text; macOS uses the corresponding **Command** shortcuts. See the bundled [keyboard shortcut reference](assets/help.md#keyboard-shortcuts).
+Focus a log pane to use keyboard navigation and selection. **Home** or **Ctrl+Up** jumps to its first visible line; **End** or **Ctrl+Down** jumps to its last. Arrow keys move the cursor, and **Shift+Arrow** extends the selection. **PgUp/PgDn** or **Alt+Up/Down** moves by a page. **Ctrl+X** and **Ctrl+C** both copy the selection while preserving the log text; macOS uses the corresponding **Command** shortcuts. See the bundled [keyboard shortcut reference](assets/help.html#keyboard-shortcuts).
 
 The status bar shows server state, connected TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; it does not exclude received severities from the display or saved logs.
 
@@ -184,7 +184,7 @@ python log_scope.py --version
 
 ## Help
 
-**Help > Help** opens the bundled [user guide](assets/help.md). **Help > About** shows application details and the version from the version manifest.
+**Help > Help** opens the bundled [user guide](assets/help.html). Screenshot slots and insertion instructions are prepared in [assets/help-images/README.md](assets/help-images/README.md). **Help > About** shows application details and the version from the version manifest.
 
 ## Tests
 

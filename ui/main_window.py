@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.26"
+__VERSION__ = "0.9.0.27"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -15,10 +15,10 @@ from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
 from core.messages import SEVERITIES
 from core.server import LogScope
-from ui.appearance import applyAppearance
+from ui.appearance import COLORS, applyAppearance
 from ui.help_dialog import HelpDialog
 from ui.log_file import LogFileLoader, LogFileMerger
-from ui.log_view import COLORS, LogView
+from ui.log_view import LogView
 from ui.wrappers.preferences_wrapper import PreferencesDialog
 
 
@@ -295,7 +295,7 @@ class MainWindow(QMainWindow):
 
     def openHelp(self):
         if self.help_dialog is None:
-            self.help_dialog = HelpDialog(Path(__file__).resolve().parent.parent / "assets" / "help.md", self)
+            self.help_dialog = HelpDialog(Path(__file__).resolve().parent.parent / "assets" / "help.html", self)
         self.help_dialog.loadHelp()
         self.help_dialog.show()
         self.help_dialog.raise_()

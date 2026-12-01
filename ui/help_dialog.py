@@ -1,9 +1,12 @@
-__VERSION__ = "0.9.0.24"
+__VERSION__ = "0.9.0.26"
 # ruff: noqa: UP025, UP004, I001, F401
 import logging
 from pathlib import Path
 
+from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
+
+from ui import appearance
 
 
 class HelpDialog(QDialog):
@@ -27,4 +30,7 @@ class HelpDialog(QDialog):
             logging.getLogger("LogScope").warning("Cannot read help file %s: %s", self.path, exc)
             self.browser.setPlainText(f"Cannot read the help file.\n{self.path}\n\n{exc}")
             return
-        self.browser.setMarkdown(text)
+        self.browser.document().setBaseUrl(QUrl.fromLocalFile(str(self.path.resolve())))
+        self.browser.document().setDefaultStyleSheet(
+            f".screenshot-placeholder {{ border-color: {appearance.HELP_BORDER_COLOR}; }}")
+        self.browser.setHtml(text)

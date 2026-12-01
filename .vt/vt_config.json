@@ -2,7 +2,7 @@
     "watchers": [
         {
             "name": "W1",
-            "path": "/home/peterg/Development/Python/LogServer",
+            "path": "/home/peterg/Development/Python/LogScope",
             "autosave": true,
             "autosave_interval": 30,
             "backup": true,

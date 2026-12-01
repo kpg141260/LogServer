@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogScope help</title>
+<style>
+body { font-family: sans-serif; }
+h2 { margin-top: 24px; }
+th { text-align: left; }
+code { font-family: monospace; }
+.screenshot-placeholder { margin-top: 12px; margin-bottom: 18px; }
+.screenshot { margin-top: 12px; margin-bottom: 18px; }
+img { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<!-- Screenshot filenames and replacement markup are documented in help-images/README.md. -->
+<h1>LogScope help</h1>
+<p>LogScope receives TCP and UDP event log messages from network devices such as NAS or IoT devices, displays the events in tabs - one for each client, and is able to save the events to log files. You can also open existing log files and merge files by timestamp.</p>
+<p>New installations use LogScope configuration and data folders. Existing installations persist or reuse their settings and locations when a previous configuration or state exists.</p>
+<h2>Contents</h2>
+<ul>
+<li><a href="#start-and-stop-receiving">Start and stop receiving</a></li>
+<li><a href="#socket-and-file-panels">Socket and file panels</a></li>
+<li><a href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
+<li><a href="#search">Search</a></li>
+<li><a href="#filter-messages">Filter messages</a></li>
+<li><a href="#open-and-close-a-log-file">Open and close a log file</a></li>
+<li><a href="#merge-two-log-files">Merge two log files</a></li>
+<li><a href="#appearance-and-saved-logs">Appearance and saved logs</a></li>
+<li><a href="#errors-and-application-information">Errors and application information</a></li>
+</ul>
+<h2 id="start-and-stop-receiving"><a name="start-and-stop-receiving"></a>Start and stop receiving</h2>
+<ol>
+<li>Open <strong>File &gt; Preferences...</strong> and select the listener address, port and protocol on the <strong>Socket</strong> tab.</li>
+<li>Select <strong>Start</strong> in the toolbar or File menu. The endpoint above the logs shows the listening address.</li>
+<li>Select <strong>Stop</strong> to stop receiving and finish pending log writes.</li>
+</ol>
+<p>The default address, <code>127.0.0.1</code>, accepts clients on the same computer. Use <code>0.0.0.0</code> to accept IPv4 devices on your network, and allow the chosen port through your firewall. Use this receiver on a trusted network; connections have no authentication or encryption.</p>
+<p>TCP clients send newline-delimited messages. UDP clients send one message per datagram. Plain text, JSON messages and syslog text are supported. In JSON, use <code>message</code> or <code>msg</code> for the message, and optionally <code>level</code> or <code>severity</code> for its severity.</p>
+<p>Socket and file-logging preferences take effect the next time you start the server. Appearance and display preferences apply immediately.</p>
+<table class="screenshot" id="screenshot-socket-preferences" data-image="help-images/socket-preferences.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/socket-preferences.png" width="640" alt="Socket listener settings">
+</td></tr></table>
+<h2 id="socket-and-file-panels"><a name="socket-and-file-panels"></a>Socket and file panels</h2>
+<p>The <strong>All clients</strong> tab shows received messages together. Each client also has a separate tab. TCP tab labels show whether the client is connected. Disconnecting a client or stopping the server preserves its displayed messages.</p>
+<p>Close a client tab with its close button. <strong>All clients</strong> stays open. A client that sends more messages can recreate its tab.</p>
+<p>Use <strong>View &gt; Socket panel</strong> and <strong>View &gt; File panel</strong> to show or hide each panel. Hiding a panel preserves its contents and does not stop reception. Click a log pane or client tab to make it the target of Search, Filter, Clear display and Line numbers.</p>
+<p><strong>Clear display</strong> clears the active log view. It does not delete saved files. Display history is limited by <strong>Display line limit</strong> in Preferences; saved logs are independent of this limit.</p>
+<p>A progress bar above the panels shows how much of the selected file has been read. When opening two merge previews, it covers both files. A busy indicator appears while previews are prepared. The bar disappears after loading finishes, is cancelled or fails.</p>
+<table class="screenshot" id="screenshot-socket-file-panels" data-image="help-images/socket-file-panels.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/socket-file-panels.png" width="640" alt="Socket listener settings">
+</td></tr></table>
+</table>
+<h2 id="keyboard-shortcuts"><a name="keyboard-shortcuts"></a>Keyboard shortcuts</h2>
+<p>Click a socket, client or file log pane to focus it. Keyboard movement and selection apply to that pane, including either merge preview. Log text remains read-only.</p>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+<tr><th>Shortcut</th><th>Action</th></tr>
+<tr><td>Home or Ctrl+Up</td><td>Move to the start of the first visible line.</td></tr>
+<tr><td>End or Ctrl+Down</td><td>Move to the end of the last visible line.</td></tr>
+<tr><td>Left / Right</td><td>Move one character; with a selection, collapse it to its start / end.</td></tr>
+<tr><td>Up / Down</td><td>Move one displayed line.</td></tr>
+<tr><td>Shift+Up / Down / Left / Right</td><td>Extend or shrink the selection.</td></tr>
+<tr><td>Ctrl+X or Ctrl+C (Command+X or Command+C on macOS)</td><td>Copy the selection without removing text.</td></tr>
+<tr><td>Alt+Up or PgUp</td><td>Move up one page.</td></tr>
+<tr><td>Alt+Down or PgDn</td><td>Move down one page.</td></tr>
+</table>
+<p>Shortcuts used while Search has focus continue to edit the search field.</p>
+<h2 id="search"><a name="search"></a>Search</h2>
+<p>Type into <strong>Search</strong> in the status bar to highlight literal text in the active pane. Enable <strong>Match case</strong> when capitalization matters. Use the adjacent buttons for the first, previous, next and last visible match. Next and previous wrap around the visible results.</p>
+<p>Use the platform&#x27;s Find shortcut, usually <strong>Ctrl+F</strong> on Linux and Windows or <strong>Command+F</strong> on macOS, to focus Search. Large-file matches and highlighting update in the background while you type. Each pane retains its own search text and case setting.</p>
+<table class="screenshot" id="screenshot-search" data-image="help-images/search.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/search.png" width="640" alt="Socket listener settings">
+</td></tr></table>
+</table>
+<h2 id="filter-messages"><a name="filter-messages"></a>Filter messages</h2>
+<p>Open <strong>Filter</strong> in the toolbar to choose severity levels, an IP address, protocol or device. Under <strong>Severity</strong>, check one or more levels; a line passes when it matches any selected level. The severity menu stays open while you select; press <strong>Esc</strong> or click outside to close it. Select <strong>All</strong> within a category to clear that category. Unchecking the last severity also restores <strong>All</strong>. Filters combine, so a line must satisfy every active category.</p>
+<p>Choose <strong>Filter &gt; Keyword...</strong> to enter one or more comma-separated keywords. A line passes when it contains any keyword, ignoring capitalization. Keywords are literal text; punctuation is not a regular expression. An empty keyword field clears this filter.</p>
+<p>Keyword filtering combines with the other categories. The number beside Filter counts active categories. <strong>Reset filters</strong> restores all lines in the active pane. Each pane retains its own filters, and filters do not alter saved files.</p>
+<p>For large logs, percentage progress appears along the bottom of the affected pane while filters or text highlights are applied. Search indexing shows a busy indicator until matching finishes. Progress disappears when the work completes; each pane tracks its own work.</p>
+<p>The keywords in <strong>Preferences &gt; Appearance and startup</strong> add color emphasis. Use <strong>Filter &gt; Keyword...</strong> to hide nonmatching lines.</p>
+<table class="screenshot-placeholder" id="screenshot-filters" data-image="help-images/filters.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Filtering messages.</em></p></td></tr>
+</table>
+<h2 id="open-and-close-a-log-file"><a name="open-and-close-a-log-file"></a>Open and close a log file</h2>
+<p>Choose <strong>File &gt; Open log file...</strong> and select a <code>.log</code> file. It opens in the file panel while socket reception continues. Large files display the last configured number of lines; the panel reports omitted older lines.</p>
+<p>Choose <strong>File &gt; Close log file</strong> to clear the file previews and hide the file panel. This does not delete or modify the original file.</p>
+<table class="screenshot-placeholder" id="screenshot-open-log-file" data-image="help-images/open-log-file.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Opening a log file.</em></p></td></tr>
+</table>
+<h2 id="merge-two-log-files"><a name="merge-two-log-files"></a>Merge two log files</h2>
+<ol>
+<li>Choose <strong>File &gt; Merge log files...</strong>, then select the first and second files.</li>
+<li>Review the two previews in the file panel. Click either preview to search or filter it.</li>
+<li>Select <strong>Merge...</strong> beneath the previews and choose an output file.</li>
+</ol>
+<p>The merge reads the full source files, orders records by timestamp, and preserves continuation lines and duplicate records. Preview limits and filters do not restrict the output. The output cannot overwrite either source file. Invalid timestamps or file errors are reported in the window.</p>
+<table class="screenshot-placeholder" id="screenshot-merge-log-files" data-image="help-images/merge-log-files.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Merging two log files.</em></p></td></tr>
+</table>
+<h2 id="appearance-and-saved-logs"><a name="appearance-and-saved-logs"></a>Appearance and saved logs</h2>
+<p><strong>File &gt; Preferences...</strong> controls appearance, fonts, display limits, listener settings and received-log files. The <strong>Files</strong> tab enables file logging and selects the folder, combined or per-client files, and rotation settings. Existing files are appended.</p>
+<p>The <strong>Log Format</strong> tab previews saved records as you toggle originator time (<code>[DTS]</code>), local reception time (<code>[LTS]</code>), device IP and protocol. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Severity appears once as <code>**SEVERITY** - message</code>. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records without timestamps cannot be merged by timestamp.</p>
+<p>The left side of the status bar shows server state, TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; received messages of every severity can still be displayed and saved. Internal diagnostics are recorded separately in <code>application.log</code> in the operating system&#x27;s application data folder.</p>
+<p>Use <strong>View &gt; Line numbers</strong> to toggle line numbers for the active pane. Search, filters and line numbers affect the display only.</p>
+<p><strong>Preferences &gt; Appearance and startup &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default and applies immediately after saving Preferences. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
+<table class="screenshot-placeholder" id="screenshot-appearance-preferences" data-image="help-images/appearance-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Appearance preferences.</em></p></td></tr>
+</table>
+<table class="screenshot-placeholder" id="screenshot-file-logging-preferences" data-image="help-images/file-logging-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: File logging preferences.</em></p></td></tr>
+</table>
+<table class="screenshot-placeholder" id="screenshot-log-format-preferences" data-image="help-images/log-format-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Log format preferences.</em></p></td></tr>
+</table>
+<h2 id="errors-and-application-information"><a name="errors-and-application-information"></a>Errors and application information</h2>
+<p>Listener and file errors appear above the log panes. If the listener cannot bind, check the address and whether another process uses the port. After changing listener settings, Stop and Start the server. A received-log write failure stops reception; check the log folder and available storage before restarting.</p>
+<p><strong>Help &gt; Help</strong> opens this guide. <strong>Help &gt; About</strong> shows application details and the current version read from the version manifest.</p>
+<table class="screenshot-placeholder" id="screenshot-errors-status" data-image="help-images/errors-status.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="center"><p><em>Screenshot to be added: Errors and application status.</em></p></td></tr>
+</table>
+</body>
+</html>

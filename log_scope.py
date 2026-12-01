@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.24"
+__VERSION__ = "0.9.0.30"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 import sys
 from pathlib import Path

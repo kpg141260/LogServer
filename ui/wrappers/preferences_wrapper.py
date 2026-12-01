@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.30"
+__VERSION__ = "0.9.0.31"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -159,11 +159,11 @@ class PreferencesDialog(QDialog):
         self.backups = self._spin(1, 100, settings.backup_count)
         form.addRow("&Backup count", self.backups)
         self.logging_enabled = self._check(settings.enabled)
+        self.rotate = self._check(settings.rotate)
         form.addRow("&Rotate log files", self.rotate)
         form.addRow(QLabel("Rotation is based on Maximum file size and Backup count."))
         self.log_level = self._combo([(value.upper(), value) for value in ("debug", "info", "warning", "error", "critical")], settings.level)
         form.addRow("&Write received messages to log files", self.logging_enabled)
-        self.rotate = self._check(settings.rotate)
         form.addRow("&Application diagnostic level", self.log_level)
         note = QLabel("All received severities are saved to file.\nExisting files are appended.\nRotation retains the configured number of backups.\nDevices sharing an IP share a client log.")
         note.setWordWrap(True)

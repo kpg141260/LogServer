@@ -1,8 +1,32 @@
-__VERSION__ = "0.1.0.8"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
+
+
+COLORS = {
+    "light": {"DEBUG": "#2b2b2b",
+              "INFO": "#4d983f",
+              "NOTICE": "#4d983f",
+              "WARNING": "#b57a1c",
+              "ERROR": "#912a2a",
+              "CRITICAL": "#be0000",
+              "ALERT": "#be0000",
+              "EMERGENCY": "#be0000",
+              "section": "#2b52a8"},
+    "dark": {"DEBUG": "#b0b0b0",
+             "INFO": "#6ddb5a",
+             "NOTICE": "#6ddb5a",
+             "WARNING": "#ffb027",
+             "ERROR": "#ee4646",
+             "CRITICAL": "#ff0000",
+             "ALERT": "#ff0000",
+             "EMERGENCY": "#ff0000",
+             "section": "#417dff"},
+}
+SEARCH_COLORS = {"dark": "#665200", "light": "#ffe082"}
+HELP_BORDER_COLOR = "#808080"
 
 
 def logColors(dark):

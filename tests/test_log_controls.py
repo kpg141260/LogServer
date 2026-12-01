@@ -4,6 +4,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QDialogButtonBox, QInputDialog, QMes
 from core.messages import parseMessage
 from core.runtime import ApplicationSetup
 from core.startup import StartupPaths, setupConfiguration
+from ui import appearance
 from ui.appearance import applyAppearance, logColors
 from ui.help_dialog import HelpDialog
 from ui.log_view import COLORS, LogView
@@ -573,8 +575,43 @@ class LogControlsTest(unittest.TestCase):
         APP.processEvents()
         self.assertFalse(dialog.isVisible())
 
+    def test_appearance_colors_reach_logs_search_and_status(self):
+        window = self.window()
+        self.manager.config.logging.level = "info"
+        try:
+            for theme in ("light", "dark"):
+                with self.subTest(theme=theme), \
+                        patch.dict(appearance.COLORS[theme], INFO="#123456"), \
+                        patch.dict(appearance.SEARCH_COLORS, {theme: "#abcdef"}):
+                    self.manager.config.general.appearance = theme
+                    window._configurationChanged(self.manager.config)
+                    window.log.setPlainText("INFO needle")
+                    window.log.setSearch("needle")
+                    APP.processEvents()
+                    formats = window.log.document().firstBlock().layout().formats()
+                    severity = next(run for run in formats if run.start == 0)
+                    search = next(run for run in formats if run.start <= 5 < run.start + run.length)
+                    self.assertEqual(severity.format.foreground().color().name(), "#123456")
+                    self.assertEqual(search.format.background().color().name(), "#abcdef")
+                    self.assertEqual(window.log_level_label.palette().windowText().color().name(), "#123456")
+        finally:
+            self.manager.config.general.appearance = "system"
+            applyAppearance(self.manager.config.general)
+
+    def test_help_uses_appearance_border_color_on_load_and_reload(self):
+        path = self.paths.state_file.parent / "help.html"
+        path.write_text('<table class="screenshot-placeholder" border="1"><tr><td>Screenshot</td></tr></table>', encoding="utf-8")
+        dialog = HelpDialog(path)
+        self.views.append(dialog)
+        for color in ("#123456", "#abcdef"):
+            with self.subTest(color=color), patch.object(appearance, "HELP_BORDER_COLOR", color):
+                dialog.loadHelp()
+                frames = dialog.browser.document().rootFrame().childFrames()
+                self.assertTrue(frames)
+                self.assertEqual(frames[0].format().borderBrush().color().name(), color)
+
     def test_help_reports_missing_and_invalid_files_and_can_reload(self):
-        path = self.paths.state_file.parent / "help.md"
+        path = self.paths.state_file.parent / "help.html"
         dialog = HelpDialog(path)
         self.views.append(dialog)
         for contents in (None, b"\xff\xfe"):
@@ -584,7 +621,7 @@ class LogControlsTest(unittest.TestCase):
                 with self.assertLogs("LogScope", level="WARNING"):
                     dialog.loadHelp()
                 self.assertIn("Cannot read the help file", dialog.browser.toPlainText())
-        path.write_text("# Test guide\n\nRecovered help content.", encoding="utf-8")
+        path.write_text("<h1>Test guide</h1><p>Recovered help content.</p>", encoding="utf-8")
         dialog.loadHelp()
         self.assertEqual(dialog.browser.toPlainText(), "Test guide\nRecovered help content.")
 

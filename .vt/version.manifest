@@ -1,13 +1,13 @@
 {
     "project": {
-        "name": "Log-Server",
+        "name": "Log-Scope",
         "main_file": "main.py",
         "hasher": "sha256",
         "build_info": {
             "major": 0,
             "minor": 9,
             "patch": 0,
-            "build": 29,
+            "build": 31,
             "ctime": "",
             "mtime": "",
             "time": "13-15-32",
@@ -21,12 +21,12 @@
         }
     },
     "common/logger.py": {
-        "build": 24,
-        "hash": "371e2fc1d23403018eedb491d11d35d567ad682b158cf283764b1aeb3f9928ed",
+        "build": 25,
+        "hash": "90d2caf417a4c890152ada4e0f645044b329d4e2db79900cbf9b80290ceb2c04",
         "has_changes": true,
         "ctime": "2026-10-28 10:15:27",
-        "mtime": "2026-11-20 15:56:50",
-        "version": "0.1.0.24",
+        "mtime": "2026-12-01 09:57:54",
+        "version": "0.1.0.25",
         "version_frozen": true
     },
     "core/app_state_manager.py": {
@@ -37,18 +37,18 @@
         "mtime": "2026-10-28 12:12:29"
     },
     "core/config_loader.py": {
-        "build": 23,
-        "hash": "49d10a221225823658eb63cd5cdf95562d598c67b1aa50b7d90039444631a354",
+        "build": 24,
+        "hash": "83e9f246d5fc6a5f78b6e940029503e4ead05fd8e56b958ad45e9682de30a684",
         "has_changes": true,
         "ctime": "2026-10-28 10:18:53",
-        "mtime": "2026-10-28 13:15:09"
+        "mtime": "2026-12-01 09:57:54"
     },
     "core/startup.py": {
-        "build": 24,
-        "hash": "75292772ffa5af122df2dff04ed2232f847070642966f59de5587a99b0dab249",
+        "build": 25,
+        "hash": "cf965019345fd10e0a66b93220a8f7d5c10ffa7d7397d4196fa33dc1816ca611",
         "has_changes": true,
         "ctime": "2026-10-28 10:18:53",
-        "mtime": "2026-11-20 14:47:29"
+        "mtime": "2026-12-01 09:57:54"
     },
     "core/runtime.py": {
         "build": 23,
@@ -65,11 +65,11 @@
         "mtime": "2026-11-21 09:15:30"
     },
     "ui/wrappers/preferences_wrapper.py": {
-        "build": 29,
-        "hash": "8785b5ef717a93652234af928f4af6ad6008d525202f72d5f9fbd99c5e292eac",
+        "build": 31,
+        "hash": "2cd22268db4f9ca81b9c9b7201f314718d11b22fcac0ba8930acad81b0942747",
         "has_changes": true,
         "ctime": "2026-10-28 11:42:47",
-        "mtime": "2026-12-01 09:19:57"
+        "mtime": "2026-12-01 11:59:23"
     },
     "core/messages.py": {
         "build": 23,
@@ -79,11 +79,11 @@
         "mtime": "2026-10-31 10:12:14"
     },
     "core/server.py": {
-        "build": 23,
-        "hash": "6c5ba135579df05d7b87542be44d00f1d447f95a6b3f98b3141e77eede082d9c",
+        "build": 24,
+        "hash": "06ce27f23fbf14560f7365d9234dd0960b3edbdf5fb708acb92c4d3e3158966b",
         "has_changes": true,
         "ctime": "2026-10-28 12:18:25",
-        "mtime": "2026-11-19 12:34:53"
+        "mtime": "2026-12-01 09:57:54"
     },
     "ui/appearance.py": {
         "build": 23,
@@ -93,60 +93,53 @@
         "mtime": "2026-10-31 09:34:35"
     },
     "ui/log_view.py": {
-        "build": 28,
-        "hash": "1933ed0da297e291c35f12eb974ba9f369a59c083ecf828345ba7693b68ccf4a",
+        "build": 29,
+        "hash": "5528eff97e88c375e46144fb1c266868762cc56a6e60a3c7522953f3515972ac",
         "has_changes": true,
         "ctime": "2026-10-28 12:49:13",
-        "mtime": "2026-12-01 09:36:43"
+        "mtime": "2026-12-01 09:52:50"
     },
     "ui/startup_dialog.py": {
-        "build": 24,
-        "hash": "c91e987633797660a20f7c6b33d5789fb55280adc8755bba430c2eeb75e628a2",
+        "build": 25,
+        "hash": "732084f5c36954d6de727a6ba6633e8496975f20625836e65795d59c944b31f7",
         "has_changes": true,
         "ctime": "2026-10-28 12:50:33",
-        "mtime": "2026-11-20 14:47:29"
+        "mtime": "2026-12-01 09:57:54"
     },
     "ui/main_window.py": {
-        "build": 24,
-        "hash": "33300d6c9f92f28dc93a3334d7074070c9d55e81cd8d2956c834ea965c1cea3d",
+        "build": 26,
+        "hash": "652e1b62dcd81083a5082952629e020e00f165a007be17e60d0217529fbaff59",
         "has_changes": true,
         "ctime": "2026-10-28 12:50:33",
-        "mtime": "2026-12-01 09:14:57"
+        "mtime": "2026-12-01 10:26:29"
     },
     "ui/log_file.py": {
-        "build": 23,
-        "hash": "1680537eb934fd963697a1bbc74a130e70c7338c609f8fe4e87935f5c6b9be59",
+        "build": 24,
+        "hash": "d676dcbb79abbb2d0422a15d842c3dba9c9e7b9b625c95eab9fee6d19d8dc75e",
         "has_changes": true,
         "ctime": "2026-10-29 15:51:35",
-        "mtime": "2026-10-31 09:34:35"
+        "mtime": "2026-12-01 09:57:54"
     },
     "core/log_merge.py": {
-        "build": 25,
-        "hash": "09acb371e89e429c79f9c3a1ad430319e6b258884cde8c7b041d8c070f4557bf",
+        "build": 26,
+        "hash": "545064d3dfc0ee44617398da1d4bb5552959181982e9485f2b50be7504e87615",
         "has_changes": true,
         "ctime": "2026-10-31 09:34:35",
-        "mtime": "2026-11-20 16:02:40"
-    },
-    "log_server.py": {
-        "build": 23,
-        "hash": "2b91e850560e70443ab8af0569102f395aa3a4936a0330c46067fc44e1c34903",
-        "has_changes": true,
-        "ctime": "2026-10-31 10:12:15",
-        "mtime": "2026-11-19 12:14:51"
+        "mtime": "2026-12-01 09:57:54"
     },
     "ui/log_search.py": {
-        "build": 23,
-        "hash": "8fa171e4abc4672ea242d645a63e08ce2848672b7445a25be673c50041f51450",
+        "build": 24,
+        "hash": "a00dbaac4cb0532c979f2eaac2c0f02d088ff7f2ce0b1ca25e229f94085944ae",
         "has_changes": true,
         "ctime": "2026-11-19 13:21:40",
-        "mtime": "2026-11-19 13:21:40"
+        "mtime": "2026-12-01 09:57:54"
     },
     "ui/help_dialog.py": {
-        "build": 23,
-        "hash": "9be961819572dd78baac66997891d93a120876dd457a951e51ef2c17f75fdaf9",
+        "build": 25,
+        "hash": "403220dc22c7e111e8d5f4c81386992dc1443ee2dd2e9d23b04d151fc2663276",
         "has_changes": true,
         "ctime": "2026-11-19 14:00:07",
-        "mtime": "2026-11-19 14:00:07"
+        "mtime": "2026-12-01 10:26:29"
     },
     "core/log_format.py": {
         "build": 1,
@@ -154,5 +147,12 @@
         "has_changes": true,
         "ctime": "2026-11-20 15:56:50",
         "mtime": "2026-11-20 15:56:50"
+    },
+    "log_scope.py": {
+        "build": 30,
+        "hash": "6d9cc877572a300b4341f25ec3ce2ab61d4e1d4988430978ebb4f201d2de3539",
+        "has_changes": true,
+        "ctime": "2026-12-01 09:57:54",
+        "mtime": "2026-12-01 09:57:54"
     }
 }

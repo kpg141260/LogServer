@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.32"
+__VERSION__ = "0.9.0.30"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QProgressBar, QWidget
 
 from core.messages import LEVEL, parseMessage
 from core.log_format import DEVICE_HEADER, FORMATTED_HEADER, TIMESTAMP
-from ui.appearance import logColors
+from ui.appearance import COLORS, SEARCH_COLORS, logColors
 from ui.log_search import SearchWorker
 
 
@@ -34,26 +34,6 @@ TOKENS = re.compile(
 SECTION = re.compile(r"\^[^^\n]+\^")
 FILE_HEADER = re.compile(
     rf"^(?:{TIMESTAMP}[ \t]+)?(?:\[[ \t]*)?(?P<severity>{LEVEL.pattern})[ \t]*\]?(?:[ \t]+|[-:][ \t]*|$)", re.IGNORECASE)
-COLORS = {
-    "light": {"DEBUG": "#2b2b2b", 
-              "INFO": "#4d983f", 
-              "NOTICE": "#4d983f",
-              "WARNING": "#b57a1c", 
-              "ERROR": "#912a2a", 
-              "CRITICAL": "#be0000",
-              "ALERT": "#be0000", 
-              "EMERGENCY": "#be0000", 
-              "section": "#2b52a8"},
-    "dark": {"DEBUG": "#b0b0b0", 
-             "INFO": "#6ddb5a", 
-             "NOTICE": "#6ddb5a",
-             "WARNING": "#ffb027", 
-             "ERROR": "#ee4646", 
-             "CRITICAL": "#ff0000",
-             "ALERT": "#ff0000", 
-             "EMERGENCY": "#ff0000", 
-             "section": "#417dff"},
-}
 
 
 def logFields(text, previous=None):
@@ -127,7 +107,7 @@ class LogHighlighter(QSyntaxHighlighter):
         if self.search:
             for match in self.search.finditer(text):
                 highlight = QTextCharFormat(self.format(offsets[match.start()]))
-                highlight.setBackground(QColor("#665200" if dark else "#ffe082"))
+                highlight.setBackground(QColor(SEARCH_COLORS["dark" if dark else "light"]))
                 highlight.setForeground(self.view.palette().text())
                 apply(match.start(), match.end(), highlight)
 

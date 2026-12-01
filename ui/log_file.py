@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.25"
+__VERSION__ = "0.9.0.24"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 import logging
 import time
