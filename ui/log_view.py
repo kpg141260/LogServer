@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.27"
+__VERSION__ = "0.9.0.29"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -7,7 +7,7 @@ from bisect import bisect_left
 from itertools import chain
 
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPalette, QSyntaxHighlighter, QTextBlockUserData, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeyEvent, QKeySequence, QPainter, QPalette, QSyntaxHighlighter, QTextBlockUserData, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QPlainTextEdit, QWidget
 
 from core.messages import LEVEL, parseMessage
@@ -163,6 +163,7 @@ class LogView(QPlainTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setReadOnly(True)
+        self.setTextInteractionFlags(self.textInteractionFlags() | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.setAccessibleName("Received log messages")
         self.filters = dict.fromkeys(("severity", "ip", "protocol", "device", "keywords"))
         self._keyword_pattern = None
@@ -426,6 +427,37 @@ class LogView(QPlainTextEdit):
             self.ensureCursorVisible()
             return True
         return False
+
+    def keyPressEvent(self, event):
+        key = event.key()
+        modifiers = event.modifiers() & ~Qt.KeyboardModifier.ShiftModifier
+        if event.matches(QKeySequence.StandardKey.Copy) or event.matches(QKeySequence.StandardKey.Cut):
+            self.copy()
+            event.accept()
+            return
+        boundary = (key in (Qt.Key.Key_Home, Qt.Key.Key_End)
+                    and modifiers in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier))
+        boundary = boundary or (key in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+                                and modifiers == Qt.KeyboardModifier.ControlModifier)
+        if boundary:
+            at_start = key in (Qt.Key.Key_Home, Qt.Key.Key_Up)
+            block = self.document().firstBlock() if at_start else self.document().lastBlock()
+            while block.isValid() and not block.isVisible():
+                block = block.next() if at_start else block.previous()
+            if block.isValid():
+                cursor = self.textCursor()
+                mode = (QTextCursor.MoveMode.KeepAnchor if event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+                        else QTextCursor.MoveMode.MoveAnchor)
+                cursor.setPosition(block.position() + (0 if at_start else block.length() - 1), mode)
+                self.setTextCursor(cursor)
+                self.ensureCursorVisible()
+            event.accept()
+        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down) and modifiers == Qt.KeyboardModifier.AltModifier:
+            page_key = Qt.Key.Key_PageUp if key == Qt.Key.Key_Up else Qt.Key.Key_PageDown
+            super().keyPressEvent(QKeyEvent(event.type(), page_key, event.modifiers() & ~Qt.KeyboardModifier.AltModifier))
+            event.accept()
+        else:
+            super().keyPressEvent(event)
 
     def focusInEvent(self, event):
         super().focusInEvent(event)

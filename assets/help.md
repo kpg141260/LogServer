@@ -24,6 +24,23 @@ Use **View > Socket panel** and **View > File panel** to show or hide each panel
 
 **Clear display** clears the active log view. It does not delete saved files. Display history is limited by **Display line limit** in Preferences; saved logs are independent of this limit.
 
+## Keyboard shortcuts
+
+Click a socket, client or file log pane to focus it. Keyboard movement and selection apply to that pane, including either merge preview. Log text remains read-only.
+
+| Shortcut | Action |
+| --- | --- |
+| Home or Ctrl+Up | Move to the start of the first visible line. |
+| End or Ctrl+Down | Move to the end of the last visible line. |
+| Left / Right | Move one character; with a selection, collapse it to its start / end. |
+| Up / Down | Move one displayed line. |
+| Shift+Up / Down / Left / Right | Extend or shrink the selection. |
+| Ctrl+X or Ctrl+C (Command+X or Command+C on macOS) | Copy the selection without removing text. |
+| Alt+Up or PgUp | Move up one page. |
+| Alt+Down or PgDn | Move down one page. |
+
+Shortcuts used while Search has focus continue to edit the search field.
+
 ## Search
 
 Type into **Search** in the status bar to highlight literal text in the active pane. Enable **Match case** when capitalization matters. Use the adjacent buttons for the first, previous, next and last visible match. Next and previous wrap around the visible results.

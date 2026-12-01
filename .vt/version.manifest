@@ -7,7 +7,7 @@
             "major": 0,
             "minor": 9,
             "patch": 0,
-            "build": 26,
+            "build": 29,
             "ctime": "",
             "mtime": "",
             "time": "13-15-32",
@@ -65,11 +65,11 @@
         "mtime": "2026-11-21 09:15:30"
     },
     "ui/wrappers/preferences_wrapper.py": {
-        "build": 26,
-        "hash": "7139ff5b8813ed47c869137ab5a62b503e46e7bf1d286421689ae3f8ac7b119c",
+        "build": 29,
+        "hash": "8785b5ef717a93652234af928f4af6ad6008d525202f72d5f9fbd99c5e292eac",
         "has_changes": true,
         "ctime": "2026-10-28 11:42:47",
-        "mtime": "2026-11-21 09:15:30"
+        "mtime": "2026-12-01 09:19:57"
     },
     "core/messages.py": {
         "build": 23,
@@ -93,11 +93,11 @@
         "mtime": "2026-10-31 09:34:35"
     },
     "ui/log_view.py": {
-        "build": 26,
-        "hash": "2da53a8e64f47bcf72fd2eec7852e9cac5bc1986bcd2628ff412db93ec11cd3b",
+        "build": 28,
+        "hash": "1933ed0da297e291c35f12eb974ba9f369a59c083ecf828345ba7693b68ccf4a",
         "has_changes": true,
         "ctime": "2026-10-28 12:49:13",
-        "mtime": "2026-11-21 09:15:30"
+        "mtime": "2026-12-01 09:36:43"
     },
     "ui/startup_dialog.py": {
         "build": 24,
@@ -107,11 +107,11 @@
         "mtime": "2026-11-20 14:47:29"
     },
     "ui/main_window.py": {
-        "build": 23,
-        "hash": "d86a8cdd8e951a6c72bdf49f5c96c5da4816b7017026ab5877629f3370fa20c5",
+        "build": 24,
+        "hash": "33300d6c9f92f28dc93a3334d7074070c9d55e81cd8d2956c834ea965c1cea3d",
         "has_changes": true,
         "ctime": "2026-10-28 12:50:33",
-        "mtime": "2026-11-19 14:01:52"
+        "mtime": "2026-12-01 09:14:57"
     },
     "ui/log_file.py": {
         "build": 23,

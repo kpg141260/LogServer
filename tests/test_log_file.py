@@ -8,6 +8,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QTimer, Qt
+from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog, QToolBar
 
@@ -99,6 +100,46 @@ class LogFileTest(unittest.TestCase):
         self.assertEqual(visible_text(window.file_log), "ERROR alpha restored")
         self.assertEqual(window.search.text(), "alpha")
         self.assertEqual(window.log.filters["protocol"], "TCP")
+
+    def test_keyboard_navigation_and_copy_follow_focused_socket_or_file_pane(self):
+        window = self.window
+        window.log.appendMessage("socket first\nsocket last")
+        path = self.root / "keyboard.log"
+        path.write_text("file first\nfile last", encoding="utf-8")
+        self.load(path)
+        client = window._clientLog(("udp", "127.0.0.1", 5514))
+        client.appendMessage("client first\nclient last")
+        views = (window.log, client, window.file_log)
+        clipboard = APP.clipboard()
+        try:
+            for view in views:
+                with self.subTest(pane=view.accessibleName()):
+                    if view in (window.log, client):
+                        window.socket_tabs.setCurrentWidget(view)
+                    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton)
+                    self.assertIs(window.active_log, view)
+                    others = {other: (other.textCursor().position(), other.textCursor().anchor())
+                              for other in views if other is not view}
+                    original = view.toPlainText()
+                    QTest.keyClick(view, Qt.Key.Key_End)
+                    self.assertEqual(view.textCursor().position(), len(original))
+                    QTest.keyClick(view, Qt.Key.Key_Home)
+                    QTest.keyClick(view, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+                    QTest.keyClick(view, Qt.Key.Key_X, Qt.KeyboardModifier.ControlModifier)
+                    self.assertEqual(clipboard.text(), original.splitlines()[0] + "\n")
+                    self.assertEqual(view.toPlainText(), original)
+                    for other, state in others.items():
+                        self.assertEqual((other.textCursor().position(), other.textCursor().anchor()), state)
+            selection = window.file_log.textCursor().selectedText()
+            QTest.keySequence(window, QKeySequence.StandardKey.Find)
+            self.assertTrue(window.search.hasFocus())
+            QTest.keyClicks(window.search, "file")
+            QTest.keyClick(window.search, Qt.Key.Key_Home)
+            self.assertEqual(window.search.cursorPosition(), 0)
+            self.assertEqual(window.file_log.textCursor().selectedText(), selection)
+            self.assertEqual(path.read_text(encoding="utf-8"), "file first\nfile last")
+        finally:
+            clipboard.clear()
 
     def test_file_pane_remains_hidden_until_a_successful_load(self):
         self.assertTrue(self.window.file_pane.isHidden())

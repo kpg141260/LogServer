@@ -96,6 +96,124 @@ class LogControlsTest(unittest.TestCase):
                 self.assertEqual(message.device, expected)
                 self.assertIsInstance(message.line, str)
 
+    def test_keyboard_panel_boundaries_use_first_and_last_visible_lines(self):
+        view = self.view()
+        lines = ["INFO first", "ERROR alpha", "WARNING middle", "ERROR omega", "INFO last"]
+        for line in lines:
+            view.appendMessage(line)
+        view.resize(400, 240)
+        view.show()
+        view.setFocus()
+        APP.processEvents()
+        text = view.toPlainText()
+        for severity, start, end in ((None, 0, len(text)),
+                                      ("ERROR", text.index("ERROR alpha"), text.index("\nINFO last"))):
+            view.setFilters(severity=severity)
+            for key, modifiers, expected in (
+                    (Qt.Key.Key_Home, Qt.KeyboardModifier.NoModifier, start),
+                    (Qt.Key.Key_Up, Qt.KeyboardModifier.ControlModifier, start),
+                    (Qt.Key.Key_End, Qt.KeyboardModifier.NoModifier, end),
+                    (Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier, end)):
+                with self.subTest(severity=severity, key=key, modifiers=modifiers):
+                    cursor = view.textCursor()
+                    cursor.setPosition(text.index("ERROR omega") + 3)
+                    view.setTextCursor(cursor)
+                    QTest.keyClick(view, key, modifiers)
+                    self.assertEqual(view.textCursor().position(), expected)
+                    self.assertFalse(view.textCursor().hasSelection())
+                    self.assertTrue(view.textCursor().block().isVisible())
+
+    def test_keyboard_arrows_move_and_shift_extends_selection(self):
+        view = self.view()
+        text = "alpha\nbravo\ncharlie"
+        view.appendMessage(text)
+        view.resize(400, 240)
+        view.show()
+        view.setFocus()
+        APP.processEvents()
+        for key, expected in ((Qt.Key.Key_Left, 7), (Qt.Key.Key_Right, 9),
+                              (Qt.Key.Key_Up, 2), (Qt.Key.Key_Down, 14)):
+            for modifiers in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier):
+                with self.subTest(key=key, modifiers=modifiers):
+                    cursor = view.textCursor()
+                    cursor.setPosition(8)
+                    view.setTextCursor(cursor)
+                    QTest.keyClick(view, key, modifiers)
+                    cursor = view.textCursor()
+                    self.assertEqual(cursor.position(), expected)
+                    if modifiers == Qt.KeyboardModifier.ShiftModifier:
+                        self.assertEqual(cursor.anchor(), 8)
+                        self.assertEqual(cursor.selectedText().replace("\u2029", "\n"),
+                                         text[min(8, expected):max(8, expected)])
+                    else:
+                        self.assertFalse(cursor.hasSelection())
+        for key, expected in ((Qt.Key.Key_Left, 7), (Qt.Key.Key_Right, 9)):
+            cursor = view.textCursor()
+            cursor.setPosition(7)
+            cursor.setPosition(9, QTextCursor.MoveMode.KeepAnchor)
+            view.setTextCursor(cursor)
+            QTest.keyClick(view, key)
+            self.assertEqual(view.textCursor().position(), expected)
+            self.assertFalse(view.textCursor().hasSelection())
+        view.setPlainText("😀x")
+        view.moveCursor(QTextCursor.MoveOperation.Start)
+        QTest.keyClick(view, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+        self.assertEqual(view.textCursor().selectedText(), "😀")
+
+    def test_keyboard_page_aliases_move_cursor_and_viewport(self):
+        view = self.view()
+        view.appendMessage("\n".join(f"line {index:02}" for index in range(80)))
+        view.resize(400, 160)
+        view.show()
+        view.setFocus()
+        APP.processEvents()
+        for page_key, alias_key, origin in (
+                (Qt.Key.Key_PageDown, Qt.Key.Key_Down, QTextCursor.MoveOperation.Start),
+                (Qt.Key.Key_PageUp, Qt.Key.Key_Up, QTextCursor.MoveOperation.End)):
+            results = []
+            for key, modifiers in ((page_key, Qt.KeyboardModifier.NoModifier),
+                                   (alias_key, Qt.KeyboardModifier.AltModifier)):
+                view.moveCursor(origin)
+                view.ensureCursorVisible()
+                APP.processEvents()
+                before = view.textCursor().position(), view.verticalScrollBar().value()
+                QTest.keyClick(view, key, modifiers)
+                after = view.textCursor().position(), view.verticalScrollBar().value()
+                self.assertNotEqual(after[0], before[0])
+                self.assertNotEqual(after[1], before[1])
+                self.assertGreater(view.textCursor().blockNumber(), 0)
+                self.assertLess(view.textCursor().blockNumber(), 79)
+                results.append(after)
+            self.assertEqual(results[0], results[1])
+
+    def test_keyboard_copy_alias_preserves_text_and_selection(self):
+        view = self.view()
+        view.appendMessage("alpha\nbravo")
+        view.show()
+        view.setFocus()
+        APP.processEvents()
+        original = view.toPlainText()
+        cursor = view.textCursor()
+        cursor.setPosition(2)
+        cursor.setPosition(8, QTextCursor.MoveMode.KeepAnchor)
+        view.setTextCursor(cursor)
+        clipboard = APP.clipboard()
+        try:
+            for key in (Qt.Key.Key_X, Qt.Key.Key_C):
+                clipboard.setText("copy sentinel")
+                QTest.keyClick(view, key, Qt.KeyboardModifier.ControlModifier)
+                self.assertEqual(clipboard.text(), "pha\nbr")
+                self.assertEqual(view.toPlainText(), original)
+                self.assertEqual(view.textCursor().selectionStart(), 2)
+                self.assertEqual(view.textCursor().selectionEnd(), 8)
+            QTest.keyClicks(view, "ignored")
+            QTest.keyClick(view, Qt.Key.Key_Backspace)
+            QTest.keyClick(view, Qt.Key.Key_Delete)
+            QTest.keyClick(view, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(view.toPlainText(), original)
+        finally:
+            clipboard.clear()
+
     def test_paths_and_filenames_use_path_color_in_both_views(self):
         paths = ["/var/log/app120.log", "~/Library/Logs/app.log", "./logs/run36.log",
                  "../config/settings.json", "logs/archive/run.log", r"C:\Logs\app120.log",

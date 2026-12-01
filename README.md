@@ -120,6 +120,8 @@ Use **View > Socket panel** and **View > File panel** to show or hide the panels
 - **View > Line numbers** toggles line numbers for that view.
 - Search and filters retain separate settings for each view, including both merge previews.
 
+Focus a log pane to use keyboard navigation and selection. **Home** or **Ctrl+Up** jumps to its first visible line; **End** or **Ctrl+Down** jumps to its last. Arrow keys move the cursor, and **Shift+Arrow** extends the selection. **PgUp/PgDn** or **Alt+Up/Down** moves by a page. **Ctrl+X** and **Ctrl+C** both copy the selection while preserving the log text; macOS uses the corresponding **Command** shortcuts. See the bundled [keyboard shortcut reference](assets/help.md#keyboard-shortcuts).
+
 The status bar shows server state, connected TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; it does not exclude received severities from the display or saved logs.
 
 ## Search and filters
