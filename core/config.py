@@ -1,6 +1,6 @@
 """Validated application preferences and atomic TOML persistence."""
 from __future__ import annotations
-__VERSION__ = "0.1.0.9"
+__VERSION__ = "0.9.0.25"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import copy
@@ -23,6 +23,7 @@ class GeneralSettings:
     persist: bool = True
     auto_start: bool = True
     max_display_lines: int = 10000
+    wrap_text: bool = True
     keywords: str = "error,critical,warning,failed,success"
 
 

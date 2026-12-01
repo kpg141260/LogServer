@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.1.0.7"
+__VERSION__ = "0.9.0.26"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -88,6 +88,9 @@ class PreferencesDialog(QDialog):
         form.addRow("Start &listening on launch", self.auto_start)
         self.lines = self._spin(100, 1000000, settings.max_display_lines)
         form.addRow("Display line li&mit", self.lines)
+        self.wrap_text = self._check(settings.wrap_text)
+        self.wrap_text.setAccessibleName("Wrap log text")
+        form.addRow("Wrap log &text", self.wrap_text)
         self.keywords = QLineEdit(settings.keywords)
         self.keywords.setMaxLength(4096)
         form.addRow("Highlight &keywords (comma separated)", self.keywords)
@@ -210,6 +213,7 @@ class PreferencesDialog(QDialog):
         general.persist = self.persist.isChecked()
         general.auto_start = self.auto_start.isChecked()
         general.max_display_lines = self.lines.value()
+        general.wrap_text = self.wrap_text.isChecked()
         general.keywords = self.keywords.text()
         socket.host, socket.port = self.host.text().strip(), self.port.value()
         socket.protocol, socket.encoding = self.protocol.currentData(), self.encoding.currentData()

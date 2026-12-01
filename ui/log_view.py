@@ -1,4 +1,4 @@
-__VERSION__ = "0.1.0.18"
+__VERSION__ = "0.9.0.26"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -188,6 +188,8 @@ class LogView(QPlainTextEdit):
         self.document().contentsChange.connect(self._searchContentsChanged)
 
     def configure(self, settings):
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth if settings.wrap_text
+                             else QPlainTextEdit.LineWrapMode.NoWrap)
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
         if settings.log_font:
             font.fromString(settings.log_font)

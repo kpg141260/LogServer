@@ -1,5 +1,51 @@
 {
-    "watchers": [],
-    "active_profile": null,
+    "watchers": [
+        {
+            "name": "W1",
+            "path": "/home/peterg/Development/Python/LogServer",
+            "autosave": true,
+            "autosave_interval": 30,
+            "backup": true,
+            "backup_keep": 5,
+            "confirm": false,
+            "inject": "object",
+            "injection_file": null,
+            "overwrite": false,
+            "recursive": true,
+            "verbose": 1,
+            "includes": [
+                ".mpy",
+                ".py"
+            ],
+            "excludes": [
+                ".DS_Store",
+                ".backups",
+                ".build",
+                ".cache",
+                ".code-workspace",
+                ".env",
+                ".git",
+                ".gitignore",
+                ".log",
+                ".pytest_cache",
+                ".qtcreator",
+                ".uploadignore",
+                ".venv",
+                ".vscode",
+                ".vt",
+                ".zed",
+                "__pycache__",
+                "logs",
+                "templates",
+                "tests",
+                "venv",
+                "version.manifest",
+                "vt.py"
+            ],
+            "ruff_comment": "# ruff: noqa: UP025, UP004, I001, F401"
+        }
+    ],
+    "active_profile": "W1",
+    "truncate": false,
     "ruff_comment": "# ruff: noqa: UP025, UP004, I001, F401"
 }

@@ -64,6 +64,8 @@ The left side of the status bar shows server state, TCP client count, received-m
 
 Use **View > Line numbers** to toggle line numbers for the active pane. Search, filters and line numbers affect the display only.
 
+**Preferences > Appearance and startup > Wrap log text** controls wrapping in every log pane. It is enabled by default and applies immediately after saving Preferences. Disable it to scroll long lines horizontally. Saved logs are unchanged.
+
 ## Errors and application information
 
 Listener and file errors appear above the log panes. If the listener cannot bind, check the address and whether another process uses the port. After changing listener settings, Stop and Start the server. A received-log write failure stops reception; check the log folder and available storage before restarting.

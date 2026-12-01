@@ -132,6 +132,8 @@ Choose **Filter > Keyword...** for comma-separated literal keywords. A line pass
 
 Search, filters and line numbers affect the display only. Highlight keywords in Preferences add color emphasis; keyword filters hide nonmatching lines.
 
+**Preferences > Appearance and startup > Wrap log text** enables or disables text wrapping in all log panes, including client tabs and file previews. Wrapping is enabled by default and changes apply immediately when preferences are saved. Disabling it allows horizontal scrolling without changing saved log files.
+
 ## Open and merge log files
 
 Choose **File > Open log file...** to load an existing file into the file panel while socket reception continues. Files are read in the background as UTF-8, accepting a byte-order mark and replacing invalid bytes. The preview retains the last **Display line limit** lines from Preferences and reports omitted older lines. **File > Close log file** clears file previews and hides the panel without modifying source files.
