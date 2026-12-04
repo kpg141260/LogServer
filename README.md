@@ -176,8 +176,9 @@ Per-client file names use a stable hash of the socket IP address. Connections fr
 - **Use local timestamp**: disabled by default; adds LogScope's reception timestamp with timezone, labelled `[LTS]`. Both timestamps can be enabled together.
 - **Add Device IP**: enabled by default.
 - **Add Device Protocol**: disabled by default.
+- **Add level brackets**: disabled by default; show the severity as `[LEVEL]` when enabled, or `LEVEL` when disabled. The preview updates immediately.
 
-The original leading severity is normalized once as `**SEVERITY** - message`. If it is absent, the parsed message severity is used. Missing peer timestamps are omitted. Changes apply after Stop and Start and affect future records; existing files are unchanged. File viewing supports both formats. Timestamp merging uses the first timestamp in each record and rejects records saved without a timestamp.
+The original leading severity is normalized once as `SEVERITY - message`, or `[SEVERITY] - message` when **Add level brackets** is enabled. If it is absent, the parsed message severity is used. Missing peer timestamps are omitted. Changes apply after Stop and Start and affect future records; existing files are unchanged. File viewing recognizes both level styles and records using `**SEVERITY**`. Timestamp merging uses the first timestamp in each record and rejects records saved without a timestamp.
 
 `application.log` in the standard application data folder records internal diagnostics separately. Bind failures, oversized messages, client limits, idle disconnections, and file errors are shown in the window. File-write failure stops the receiver and reports the error. TCP messages over the configured limit close that client; oversized UDP datagrams are rejected. A bounded display queue applies backpressure to reception; UDP may lose datagrams under load. Stop finishes data already read by the receiver and flushes buffered partial TCP lines; clients should finish sending before Stop.
 

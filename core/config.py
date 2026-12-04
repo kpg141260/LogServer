@@ -1,6 +1,6 @@
 """Validated application preferences and atomic TOML persistence."""
 from __future__ import annotations
-__VERSION__ = "0.9.0.27"
+__VERSION__ = "0.9.0.28"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import copy
@@ -65,6 +65,7 @@ class LoggingSettings:
     use_local_timestamp: bool = False
     add_device_ip: bool = True
     add_device_protocol: bool = False
+    add_level_brackets: bool = False
 
 
 @dataclass

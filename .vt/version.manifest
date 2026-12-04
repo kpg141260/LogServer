@@ -7,7 +7,7 @@
             "major": 0,
             "minor": 9,
             "patch": 0,
-            "build": 41,
+            "build": 43,
             "ctime": "",
             "mtime": "",
             "time": "13-15-32",
@@ -58,18 +58,18 @@
         "mtime": "2026-10-28 12:12:29"
     },
     "core/config.py": {
-        "build": 27,
-        "hash": "f599adfd1376ea6fa6fb137c5af5c9c1b50470cb0d67c448d773a8defd169267",
-        "has_changes": false,
+        "build": 28,
+        "hash": "5c0743975f13207923452dd82f106200f596cce410d638801ae48edd912b9c1a",
+        "has_changes": true,
         "ctime": "2026-10-28 10:20:54",
-        "mtime": "2026-12-01 20:57:15"
+        "mtime": "2026-12-04 16:55:38"
     },
     "ui/wrappers/preferences_wrapper.py": {
-        "build": 41,
-        "hash": "98018c14114f117ece1cdd35c33fdd31f9d0eac835e50a106d643cc32cb73f98",
+        "build": 43,
+        "hash": "8245e775c8e29e6f4374d262b03c68765feeac24ac5a16fbb977246907180d52",
         "has_changes": true,
         "ctime": "2026-10-28 11:42:47",
-        "mtime": "2026-12-04 15:28:28"
+        "mtime": "2026-12-04 16:55:38"
     },
     "core/messages.py": {
         "build": 23,
@@ -93,11 +93,11 @@
         "mtime": "2026-12-01 21:00:47"
     },
     "ui/log_view.py": {
-        "build": 32,
-        "hash": "5b7a766ccb6ce68dcbd252182bf9c058871f690ec21ac4e2bb3c5e160168d5eb",
+        "build": 33,
+        "hash": "61f55ddd6a565a241c45c53c6a40829b160f953481ffec62c6fe2ab5300a86db",
         "has_changes": true,
         "ctime": "2026-10-28 12:49:13",
-        "mtime": "2026-12-03 15:18:40"
+        "mtime": "2026-12-04 16:57:23"
     },
     "ui/startup_dialog.py": {
         "build": 25,
@@ -142,11 +142,11 @@
         "mtime": "2026-12-01 20:29:28"
     },
     "core/log_format.py": {
-        "build": 1,
-        "hash": "6ceadc4a45730c6a335c10684f4a565f6f941a0f7d0fb2b36ef0bcdecaf10ae9",
-        "has_changes": false,
+        "build": 3,
+        "hash": "9a33e559f5f9167c69e68e43e9aa5f36beebb0a92fce1bc26a336e9176888344",
+        "has_changes": true,
         "ctime": "2026-11-20 15:56:50",
-        "mtime": "2026-11-20 15:56:50"
+        "mtime": "2026-12-04 16:55:38"
     },
     "log_scope.py": {
         "build": 30,

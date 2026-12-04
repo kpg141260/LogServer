@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.42"
+__VERSION__ = "0.9.0.43"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -282,7 +282,8 @@ class PreferencesDialog(QDialog):
         for name, label in (("use_origin_timestamp", "Use originator's timestamp"),
                             ("use_local_timestamp", "Use local timestamp"),
                             ("add_device_ip", "Add Device IP"),
-                            ("add_device_protocol", "Add Device Protocol")):
+                            ("add_device_protocol", "Add Device Protocol"),
+                            ("add_level_brackets", "Add level brackets")):
             box = self._check(getattr(self.draft.logging, name))
             box.setAccessibleName(label)
             setattr(self, name, box)
@@ -309,7 +310,8 @@ class PreferencesDialog(QDialog):
         self._updateFormatPreview()
 
     def _updateFormatPreview(self):
-        for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol"):
+        for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol",
+                     "add_level_brackets"):
             setattr(self.draft.logging, name, getattr(self, name).isChecked())
         self.format_preview.setLineWrapMode(LogView.LineWrapMode.WidgetWidth if self.wrap_text.isChecked()
                                             else LogView.LineWrapMode.NoWrap)

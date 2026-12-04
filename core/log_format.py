@@ -1,3 +1,5 @@
+__VERSION__ = "0.9.0.7"
+# ruff: noqa: UP025, UP004, I001, F401
 """Formatting for received-log files and the Preferences preview."""
 import re
 from datetime import datetime
@@ -17,7 +19,8 @@ FORMATTED_HEADER = re.compile(
     rf"^(?:{TIMESTAMP} \[(?:LTS|DTS)\] )*"
     r"(?:\[(?P<ip>[^\]\n]*[.:][^\]\n]*)\] )?"
     r"(?:\[(?P<protocol>TCP|UDP)\] )?"
-    rf"\*\*(?P<severity>{LEVEL.pattern})\*\* - ")
+    rf"(?=(?:\*\*{LEVEL.pattern}\*\*|\[{LEVEL.pattern}\]|{LEVEL.pattern}) - )"
+    rf"(?:\*\*|\[)?(?P<severity>{LEVEL.pattern})(?:\*\*|\])? - ")
 
 
 def formatFileMessage(message: LogMessage, settings) -> str:
@@ -37,13 +40,13 @@ def formatFileMessage(message: LogMessage, settings) -> str:
         text = text[match.end():]
     parts = []
     if settings.use_local_timestamp:
-        parts.append(f"{message.received} [LTS]")
+        parts.append(f"{message.received} [LTS]" if settings.add_level_brackets else f"{message.received} LTS")
     if settings.use_origin_timestamp and stamp:
-        parts.append(f"{stamp} [DTS]")
+        parts.append(f"{stamp} [DTS]" if settings.add_level_brackets else f"{stamp} DTS")
     if settings.add_device_ip:
-        parts.append(f"[{message.client}]")
+        parts.append(f"[{message.client}]" if settings.add_level_brackets else message.client)
     if settings.add_device_protocol:
-        parts.append(f"[{message.transport.upper()}]")
-    parts.append(f"**{level}** -")
+        parts.append(f"[{message.transport.upper()}]" if settings.add_level_brackets else f"{message.transport.upper()}")
+    parts.append(f"[{level}] -" if settings.add_level_brackets else f"{level} -")
     device = f"{message.device} " if message.device else ""
     return " ".join(parts) + " " + device + text.replace("\n", "\n    ")

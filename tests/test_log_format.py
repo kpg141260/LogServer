@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QDialog
 
 from common.logger import MessageFileWriter
 from core.config import ConfigManager, LoggingSettings, validate
-from core.log_format import formatFileMessage
+from core.log_format import FORMATTED_HEADER, formatFileMessage
 from core.log_merge import mergeLogFiles
 from core.messages import parseMessage
 from ui.appearance import applyAppearance
@@ -24,6 +24,7 @@ from ui.wrappers.preferences_wrapper import PreferencesDialog
 APP = QApplication.instance() or QApplication([])
 SOURCE = "2026-10-29 05:35:29 [ critical] Core 1 UART stack allocation failed; reset required [44192 bytes free]"
 BODY = "Core 1 UART stack allocation failed; reset required [44192 bytes free]"
+PREVIEW_BODY = "Core 1 UART ^stack allocation^ failed; reset required [44192 bytes free]"
 LOCAL = "2026-10-29T11:35:29.139+08:00"
 ORIGIN = "2026-10-29 05:35:29"
 
@@ -42,31 +43,66 @@ class LogFormatTest(unittest.TestCase):
         APP.processEvents()
         self.temp.cleanup()
 
+    def test_level_brackets_toggle_updates_preview_and_survives_reload(self):
+        dialog = PreferencesDialog(self.manager)
+        self.assertFalse(dialog.add_level_brackets.isChecked())
+        self.assertIn(" CRITICAL - ", dialog.format_preview.toPlainText())
+        for enabled in (True, False, True):
+            dialog.add_level_brackets.setChecked(enabled)
+            APP.processEvents()
+            expected = "[CRITICAL] - " if enabled else " CRITICAL - "
+            self.assertIn(expected, dialog.format_preview.toPlainText())
+            self.assertNotIn("**CRITICAL**", dialog.format_preview.toPlainText())
+        dialog.accept()
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
+        self.assertTrue(ConfigManager(self.manager.config_path).config.logging.add_level_brackets)
+        reopened = PreferencesDialog(ConfigManager(self.manager.config_path))
+        self.assertTrue(reopened.add_level_brackets.isChecked())
+        self.assertIn("[CRITICAL] - ", reopened.format_preview.toPlainText())
+
+    def test_formatted_headers_accept_current_and_legacy_level_styles(self):
+        expected = {"severity": "ERROR", "ip": "10.10.0.146", "protocol": "TCP", "device": ""}
+        prefix = f"{ORIGIN} [DTS] [10.10.0.146] [TCP] "
+        for level in ("ERROR", "[ERROR]", "**ERROR**"):
+            with self.subTest(level=level):
+                self.assertEqual(logFields(prefix + level + " - message"), expected)
+        for level in ("[ERROR", "ERROR]", "**ERROR]", "[ERROR**"):
+            with self.subTest(malformed_level=level):
+                self.assertIsNone(FORMATTED_HEADER.match(prefix + level + " - message"))
+        for level in ("ERROR", "[ERROR]", "**ERROR**"):
+            text = f"{LOCAL} [LTS] [TCP] {level} - {ORIGIN} [INFO] message body"
+            with self.subTest(payload_timestamp=level):
+                view = LogView()
+                view.appendMessage(text)
+                self.assertEqual(view.toPlainText(), text)
+                self.assertEqual(logFields(text)["ip"], "")
+
     def test_all_option_combinations_and_exact_examples(self):
-        for origin, local, ip, protocol in itertools.product((False, True), repeat=4):
+        for origin, local, ip, protocol, brackets in itertools.product((False, True), repeat=5):
             settings = LoggingSettings(use_origin_timestamp=origin, use_local_timestamp=local,
-                                       add_device_ip=ip, add_device_protocol=protocol)
+                                       add_device_ip=ip, add_device_protocol=protocol, add_level_brackets=brackets)
             prefix = ((LOCAL + " [LTS] " if local else "") +
                       (ORIGIN + " [DTS] " if origin else "") +
                       ("[10.10.0.146] " if ip else "") + ("[TCP] " if protocol else ""))
-            with self.subTest(origin=origin, local=local, ip=ip, protocol=protocol):
-                self.assertEqual(formatFileMessage(self.message, settings), prefix + "**CRITICAL** - " + BODY)
+            with self.subTest(origin=origin, local=local, ip=ip, protocol=protocol, brackets=brackets):
+                level = "[CRITICAL]" if brackets else "CRITICAL"
+                self.assertEqual(formatFileMessage(self.message, settings), prefix + level + " - " + BODY)
         self.assertEqual(formatFileMessage(self.message, LoggingSettings()),
-                         f"{ORIGIN} [DTS] [10.10.0.146] **CRITICAL** - {BODY}")
+                         f"{ORIGIN} [DTS] [10.10.0.146] CRITICAL - {BODY}")
         self.assertEqual(self.message.text, SOURCE)
         self.assertEqual(self.message.raw, SOURCE)
 
     def test_peer_prefix_variants_plain_json_syslog_and_multiline(self):
         cases = (
-            ("2026-10-29T05:35:29.123Z WARN - hot\nmore", "2026-10-29T05:35:29.123Z [DTS] [10.10.0.146] **WARNING** - hot\n    more"),
-            ("2026-10-29 05:35:29,12 [ fatal ]: failed", "2026-10-29 05:35:29,12 [DTS] [10.10.0.146] **CRITICAL** - failed"),
-            ("2026-10-29 05:35:29 ready", "2026-10-29 05:35:29 [DTS] [10.10.0.146] **INFO** - ready"),
-            ("ERROR failed", "[10.10.0.146] **ERROR** - failed"),
-            ("ordinary message", "[10.10.0.146] **INFO** - ordinary message"),
-            ("payload mentions 2026-10-29 05:35:29 [ info ] ready", "[10.10.0.146] **INFO** - payload mentions 2026-10-29 05:35:29 [ info ] ready"),
-            ("2026-99-29 05:35:29 [ info ] invalid", "[10.10.0.146] **INFO** - 2026-99-29 05:35:29 [ info ] invalid"),
-            ('{"level":"error","message":"failed","device":"pico","n":2}', '[10.10.0.146] **ERROR** - pico failed {"n": 2}'),
-            ("<11>Oct 29 05:35:29 pico failed", "[10.10.0.146] **ERROR** - <11>Oct 29 05:35:29 pico failed"),
+            ("2026-10-29T05:35:29.123Z WARN - hot\nmore", "2026-10-29T05:35:29.123Z [DTS] [10.10.0.146] WARNING - hot\n    more"),
+            ("2026-10-29 05:35:29,12 [ fatal ]: failed", "2026-10-29 05:35:29,12 [DTS] [10.10.0.146] CRITICAL - failed"),
+            ("2026-10-29 05:35:29 ready", "2026-10-29 05:35:29 [DTS] [10.10.0.146] INFO - ready"),
+            ("ERROR failed", "[10.10.0.146] ERROR - failed"),
+            ("ordinary message", "[10.10.0.146] INFO - ordinary message"),
+            ("payload mentions 2026-10-29 05:35:29 [ info ] ready", "[10.10.0.146] INFO - payload mentions 2026-10-29 05:35:29 [ info ] ready"),
+            ("2026-99-29 05:35:29 [ info ] invalid", "[10.10.0.146] INFO - 2026-99-29 05:35:29 [ info ] invalid"),
+            ('{"level":"error","message":"failed","device":"pico","n":2}', '[10.10.0.146] ERROR - pico failed {"n": 2}'),
+            ("<11>Oct 29 05:35:29 pico failed", "[10.10.0.146] ERROR - <11>Oct 29 05:35:29 pico failed"),
         )
         for source, expected in cases:
             with self.subTest(source=source):
@@ -74,21 +110,23 @@ class LogFormatTest(unittest.TestCase):
                 self.assertEqual(formatFileMessage(message, LoggingSettings()), expected)
 
     def test_writer_uses_format_for_both_modes_and_preserves_existing_data(self):
-        for mode in ("summary", "client"):
-            directory = self.root / mode
-            settings = LoggingSettings(directory=str(directory), mode=mode, use_local_timestamp=True)
+        for mode, brackets in itertools.product(("summary", "client"), (False, True)):
+            directory = self.root / f"{mode}-{brackets}"
+            settings = LoggingSettings(directory=str(directory), mode=mode, use_local_timestamp=True,
+                                       add_level_brackets=brackets)
             writer = MessageFileWriter(settings)
             writer.write(self.message)
             writer.close()
             path, = directory.glob("*.log")
-            expected = f"{LOCAL} [LTS] {ORIGIN} [DTS] [10.10.0.146] **CRITICAL** - {BODY}\n"
+            level = "[CRITICAL]" if brackets else "CRITICAL"
+            expected = f"{LOCAL} [LTS] {ORIGIN} [DTS] [10.10.0.146] {level} - {BODY}\n"
             self.assertEqual(path.read_text(), expected)
             settings.use_origin_timestamp = False
             settings.add_device_ip = False
             writer = MessageFileWriter(settings)
             writer.write(self.message)
             writer.close()
-            self.assertEqual(path.read_text(), expected + f"{LOCAL} [LTS] **CRITICAL** - {BODY}\n")
+            self.assertEqual(path.read_text(), expected + f"{LOCAL} [LTS] {level} - {BODY}\n")
 
     def test_config_defaults_roundtrip_validation_and_cancel(self):
         original = copy.deepcopy(self.manager.config.to_mapping())
@@ -98,10 +136,12 @@ class LogFormatTest(unittest.TestCase):
         self.assertFalse(dialog.use_local_timestamp.isChecked())
         self.assertTrue(dialog.add_device_ip.isChecked())
         self.assertFalse(dialog.add_device_protocol.isChecked())
+        self.assertFalse(dialog.add_level_brackets.isChecked())
         dialog.use_origin_timestamp.setChecked(False)
         dialog.use_local_timestamp.setChecked(True)
         dialog.add_device_ip.setChecked(False)
         dialog.add_device_protocol.setChecked(True)
+        dialog.add_level_brackets.setChecked(True)
         dialog.reject()
         self.assertEqual(self.manager.config.to_mapping(), original)
         self.assertFalse(self.manager.config_path.exists())
@@ -110,6 +150,7 @@ class LogFormatTest(unittest.TestCase):
         dialog.use_local_timestamp.setChecked(True)
         dialog.add_device_ip.setChecked(False)
         dialog.add_device_protocol.setChecked(True)
+        dialog.add_level_brackets.setChecked(True)
         dialog.accept()
         self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
         loaded = ConfigManager(self.manager.config_path).config
@@ -118,7 +159,9 @@ class LogFormatTest(unittest.TestCase):
         self.assertTrue(loaded.logging.use_local_timestamp)
         self.assertFalse(loaded.logging.add_device_ip)
         self.assertTrue(loaded.logging.add_device_protocol)
-        for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol"):
+        self.assertTrue(loaded.logging.add_level_brackets)
+        for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol",
+                     "add_level_brackets"):
             invalid = copy.deepcopy(loaded)
             setattr(invalid.logging, name, 1)
             with self.assertRaisesRegex(ValueError, name):
@@ -129,22 +172,24 @@ class LogFormatTest(unittest.TestCase):
         self.assertFalse(legacy.use_local_timestamp)
         self.assertTrue(legacy.add_device_ip)
         self.assertFalse(legacy.add_device_protocol)
+        self.assertFalse(legacy.add_level_brackets)
 
     def test_preview_updates_for_examples_and_matches_saved_output(self):
         dialog = PreferencesDialog(self.manager)
-        self.assertEqual(dialog.format_preview.toPlainText(), f"{ORIGIN} [DTS] [10.10.0.146] **CRITICAL** - {BODY}")
+        self.assertEqual(dialog.format_preview.toPlainText(), f"{ORIGIN} [DTS] [10.10.0.146] CRITICAL - {PREVIEW_BODY}")
         examples = (
-            ((True, True, True, True), f"{LOCAL} [LTS] {ORIGIN} [DTS] [10.10.0.146] [TCP] **CRITICAL** - {BODY}"),
-            ((True, False, True, True), f"{ORIGIN} [DTS] [10.10.0.146] [TCP] **CRITICAL** - {BODY}"),
-            ((False, True, True, False), f"{LOCAL} [LTS] [10.10.0.146] **CRITICAL** - {BODY}"),
-            ((False, False, False, False), f"**CRITICAL** - {BODY}"),
+            ((True, True, True, True), f"{LOCAL} [LTS] {ORIGIN} [DTS] [10.10.0.146] [TCP] CRITICAL - {PREVIEW_BODY}"),
+            ((True, False, True, True), f"{ORIGIN} [DTS] [10.10.0.146] [TCP] CRITICAL - {PREVIEW_BODY}"),
+            ((False, True, True, False), f"{LOCAL} [LTS] [10.10.0.146] CRITICAL - {PREVIEW_BODY}"),
+            ((False, False, False, False), f"CRITICAL - {PREVIEW_BODY}"),
         )
         for (origin, local, ip, protocol), expected in examples:
             for name, value in (("use_origin_timestamp", origin), ("use_local_timestamp", local),
                                 ("add_device_ip", ip), ("add_device_protocol", protocol)):
                 getattr(dialog, name).setChecked(value)
             self.assertEqual(dialog.format_preview.toPlainText(), expected)
-            self.assertEqual(formatFileMessage(self.message, dialog.draft.logging), expected)
+            message = replace(self.message, text=SOURCE.replace("stack allocation", "^stack allocation^"))
+            self.assertEqual(formatFileMessage(message, dialog.draft.logging), expected)
 
     def test_preview_renders_file_colors_and_preserves_formatted_text(self):
         settings = self.manager.config.general
@@ -193,9 +238,9 @@ class LogFormatTest(unittest.TestCase):
             applyAppearance(settings)
 
     def test_file_metadata_coloring_filters_and_timestamp_merge(self):
-        for origin, local, ip, protocol in itertools.product((False, True), repeat=4):
+        for origin, local, ip, protocol, brackets in itertools.product((False, True), repeat=5):
             settings = LoggingSettings(use_origin_timestamp=origin, use_local_timestamp=local,
-                                       add_device_ip=ip, add_device_protocol=protocol)
+                                       add_device_ip=ip, add_device_protocol=protocol, add_level_brackets=brackets)
             text = formatFileMessage(self.message, settings)
             fields = logFields(text)
             self.assertEqual(fields, {"ip": "10.10.0.146" if ip else "", "protocol": "TCP" if protocol else "",

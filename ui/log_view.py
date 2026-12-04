@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.32"
+__VERSION__ = "0.9.0.33"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -39,7 +39,7 @@ FILE_HEADER = re.compile(
 
 def logFields(text, previous=None):
     fields = dict.fromkeys(("severity", "ip", "protocol", "device"), "")
-    header = HEADER.match(text) or FORMATTED_HEADER.match(text)
+    header = FORMATTED_HEADER.match(text) or HEADER.match(text)
     if header:
         fields.update({key: value or "" for key, value in header.groupdict().items()})
         device = DEVICE.match(text, header.end())
@@ -87,7 +87,7 @@ class LogHighlighter(QSyntaxHighlighter):
 
         dark = QApplication.palette().base().color().lightness() < 128
         colors = COLORS["dark" if dark else "light"]
-        header = HEADER.match(text) or FILE_HEADER.match(text) or FORMATTED_HEADER.match(text)
+        header = FORMATTED_HEADER.match(text) or HEADER.match(text) or FILE_HEADER.match(text)
         levels = ("DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY")
         data = self.currentBlock().userData()
         level = header["severity"] if header else data.fields["severity"] if data else ""
@@ -216,7 +216,7 @@ class LogView(QPlainTextEdit):
         self.line_numbers.update()
 
     def appendMessage(self, text, message=None):
-        header = HEADER.match(text)
+        header = None if FORMATTED_HEADER.match(text) else HEADER.match(text)
         fields = logFields(text)
         if header:
             device = DEVICE.match(text, header.end())

@@ -234,9 +234,9 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual([m.text for m in messages], ["INFO 温度 24°C", "ERROR ^sensor^ failed", "last line"])
         self.assertEqual(messages[1].level, "ERROR")
         stored = (Path(server.config.logging.directory) / "devices.log").read_text(encoding="utf-8")
-        self.assertEqual(stored.splitlines(), ["[127.0.0.1] **INFO** - 温度 24°C",
-                                               "[127.0.0.1] **ERROR** - ^sensor^ failed",
-                                               "[127.0.0.1] **INFO** - last line"])
+        self.assertEqual(stored.splitlines(), ["[127.0.0.1] INFO - 温度 24°C",
+                                               "[127.0.0.1] ERROR - ^sensor^ failed",
+                                               "[127.0.0.1] INFO - last line"])
 
     def test_udp_syslog_json_and_invalid_utf8(self):
         server = self.start(self.configured("udp"))
@@ -681,7 +681,7 @@ class ProjectTest(unittest.TestCase):
         self.assertTrue(displayed.endswith("127.0.0.1 TCP [INFO] as_wifi_watchdog 536966416 has completed [41232 bytes free]"))
         self.assertNotIn("2026-10-29 04:52:39", displayed)
         stored = (Path(self.manager.config.logging.directory) / "devices.log").read_text()
-        self.assertEqual(stored, "2026-10-29 04:52:39 [DTS] [127.0.0.1] **INFO** - "
+        self.assertEqual(stored, "2026-10-29 04:52:39 [DTS] [127.0.0.1] INFO - "
                          "as_wifi_watchdog 536966416 has completed [41232 bytes free]\n")
         window.close()
         pump_until(lambda: not window.isVisible())
