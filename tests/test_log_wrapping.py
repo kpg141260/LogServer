@@ -39,6 +39,9 @@ class LogWrappingTest(unittest.TestCase):
         dialog = PreferencesDialog(self.manager)
         self.assertTrue(dialog.wrap_text.isChecked())
         self.assertEqual(dialog.wrap_text.accessibleName(), "Wrap log text")
+        pages = {dialog.tabs.tabText(index): dialog.tabs.widget(index) for index in range(dialog.tabs.count())}
+        self.assertTrue(pages["Log Format"].isAncestorOf(dialog.wrap_text))
+        self.assertFalse(pages["Appearance and Startup"].isAncestorOf(dialog.wrap_text))
         dialog.wrap_text.setChecked(False)
         dialog.reject()
         self.assertTrue(self.manager.config.general.wrap_text)
@@ -55,6 +58,33 @@ class LogWrappingTest(unittest.TestCase):
             validate(invalid)
         self.paths.configPath().write_text('[settings]\nmax_display_lines = 1000\n')
         self.assertTrue(ConfigManager(self.paths.configPath()).config.general.wrap_text)
+
+    def test_log_format_preview_tracks_wrapping_without_saving_changes(self):
+        self.manager.config.general.wrap_text = False
+        dialog = PreferencesDialog(self.manager)
+        dialog.tabs.setCurrentIndex(next(index for index in range(dialog.tabs.count())
+                                         if dialog.tabs.tabText(index) == "Log Format"))
+        dialog.show()
+        APP.processEvents()
+        preview = dialog.format_preview
+        text = preview.toPlainText()
+        for wrapped in (False, True, False):
+            with self.subTest(wrapped=wrapped):
+                dialog.wrap_text.setChecked(wrapped)
+                APP.processEvents()
+                mode = QPlainTextEdit.LineWrapMode.WidgetWidth if wrapped else QPlainTextEdit.LineWrapMode.NoWrap
+                self.assertEqual(preview.lineWrapMode(), mode)
+                count = preview.document().firstBlock().layout().lineCount()
+                if wrapped:
+                    self.assertGreater(count, 1)
+                    self.assertEqual(preview.horizontalScrollBar().maximum(), 0)
+                else:
+                    self.assertEqual(count, 1)
+                    self.assertGreater(preview.horizontalScrollBar().maximum(), 0)
+                self.assertEqual(preview.toPlainText(), text)
+                self.assertFalse(self.manager.config.general.wrap_text)
+        dialog.reject()
+        self.assertFalse(self.paths.configPath().exists())
 
     def test_wrapping_changes_rendered_lines_without_changing_contents_or_controls(self):
         view = LogView()

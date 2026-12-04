@@ -78,6 +78,7 @@ td {
 <p>The <strong>All clients</strong> tab shows received messages together. Each client also has a separate tab. TCP tab labels show whether the client is connected. Disconnecting a client or stopping the server preserves its displayed messages.</p>
 <p>Close a client tab with its close button. <strong>All clients</strong> stays open. A client that sends more messages can recreate its tab.</p>
 <p>Use <strong>View &gt; Socket panel</strong> and <strong>View &gt; File panel</strong> to show or hide each panel. Hiding a panel preserves its contents and does not stop reception. Click a log pane or client tab to make it the target of Search, Filter, Clear display and Line numbers.</p>
+<p>Use <strong>View &gt; Toolbar</strong> to show or hide the toolbar containing Start, Stop, Clear display and Filter. Recheck <strong>Toolbar</strong> in the View menu to restore it.</p>
 <p><strong>Clear display</strong> clears the active log view. It does not delete saved files. Display history is limited by <strong>Display line limit</strong> in Preferences; saved logs are independent of this limit.</p>
 <p>A progress bar above the panels shows how much of the selected file has been read. When opening two merge previews, it covers both files. A busy indicator appears while previews are prepared. The bar disappears after loading finishes, is cancelled or fails.</p>
 <table class="screenshot" id="screenshot-socket-file-panels" data-image="help-images/socket-file-panels.png" cellspacing="0" cellpadding="12" width="100%">
@@ -147,7 +148,7 @@ td {
 <p><strong>File &gt; Preferences...</strong> controls appearance, fonts, colors, display limits, socket listener and log file settings. The <strong>Log Files</strong> tab enables file logging and selects the folder, combined or per-client files, and rotation settings. Existing files are appended.</p>
 <p>In <strong>Log Files</strong>, select <strong>Truncate application log</strong> to immediately clear the current <code>application.log</code>. Application logging continues; received-message logs and rotated backups are kept. A message in Preferences reports success or failure. This action does not require <strong>OK</strong>, and <strong>Cancel</strong> cannot restore cleared entries.</p>
 
-<p><strong>Preferences &gt; Appearance and startup &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default and applies immediately after saving Preferences. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
+<p><strong>Preferences &gt; Log Format &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default. Toggling the checkbox updates the Log Format preview immediately; log panes update when Preferences are saved. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
 
 <table class="screenshot" id="screenshot-appearance-preferences" data-image="help-images/appearance-preferences.png" cellspacing="0" cellpadding="12" width="100%">
 </td>
@@ -155,7 +156,7 @@ td {
 <img src="help-images/appearance-preferences.png" width="640" alt="Open and close log file">
 </table></tr></table>
 
-<p>The <strong>Log Format</strong> tab previews saved records as you toggle originator time (<code>[DTS]</code>), local reception time (<code>[LTS]</code>), device IP and protocol. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Severity appears once as <code>**SEVERITY** - message</code>. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records without timestamps cannot be merged by timestamp.</p>
+<p>The <strong>Log Format</strong> tab previews saved records as you toggle originator time (<code>[DTS]</code>), local reception time (<code>[LTS]</code>), device IP and protocol. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Severity appears once as <code>**SEVERITY** - message</code>. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records without timestamps cannot be merged by timestamp.</p>
 
 <table class="screenshot" id="screenshot-file-logging-preferences" data-image="help-images/file-logging-preferences.png" cellspacing="0" cellpadding="12" width="100%">
 <td align="left">

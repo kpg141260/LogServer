@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.39"
+__VERSION__ = "0.9.0.42"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFontDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStyleFactory, QTableWidget, QTableWidgetItem,
+    QPushButton, QScrollArea, QSpinBox, QStyleFactory, QTableWidget, QTableWidgetItem,
     QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -18,6 +18,7 @@ from core.config import COLOR_ROLES, ConfigManager
 from core.log_format import formatFileMessage
 from core.messages import LogMessage
 from ui.appearance import logColorDefaults, themePalette
+from ui.log_view import LogView
 
 
 class PreferencesDialog(QDialog):
@@ -105,9 +106,6 @@ class PreferencesDialog(QDialog):
         form.addRow("Restore window &geometry", self.persist)
         self.auto_start = self._check(settings.auto_start)
         form.addRow("Start &listening on launch", self.auto_start)
-        self.wrap_text = self._check(settings.wrap_text)
-        self.wrap_text.setAccessibleName("Wrap log text")
-        form.addRow("Wrap log &text", self.wrap_text)
 
     def _font(self, key, button):
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont) if key == "log_font" else self.font()
@@ -290,16 +288,19 @@ class PreferencesDialog(QDialog):
             setattr(self, name, box)
             form.addRow(label, box)
             box.toggled.connect(self._updateFormatPreview)
-        source = "2026-10-29 05:35:29 [ critical] Core 1 UART stack allocation failed; reset required [44192 bytes free]"
+        self.wrap_text = self._check(self.draft.general.wrap_text)
+        self.wrap_text.setAccessibleName("Wrap log text")
+        form.addRow("Wrap log &text", self.wrap_text)
+        self.wrap_text.toggled.connect(self._updateFormatPreview)
+        source = "2026-10-29 05:35:29 [ critical] Core 1 UART ^stack allocation^ failed; reset required [44192 bytes free]"
         self.format_example = LogMessage("2026-10-29T11:35:29.139+08:00", "10.10.0.146", 0,
                                          "tcp", "CRITICAL", "", source, source)
         original = QLabel(source)
         original.setTextFormat(Qt.TextFormat.PlainText)
         original.setWordWrap(True)
         form.addRow("Received message", original)
-        self.format_preview = QPlainTextEdit()
-        self.format_preview.setReadOnly(True)
-        self.format_preview.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.format_preview = LogView(pane="file")
+        self.format_preview.configure(self.draft.general)
         self.format_preview.setAccessibleName("Saved log message preview")
         form.addRow("Saved message", self.format_preview)
         note = QLabel("DTS is the originator's time; LTS is LogScope's reception time. Missing originator timestamps are omitted. These options affect saved files after the next Start.")
@@ -310,6 +311,8 @@ class PreferencesDialog(QDialog):
     def _updateFormatPreview(self):
         for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol"):
             setattr(self.draft.logging, name, getattr(self, name).isChecked())
+        self.format_preview.setLineWrapMode(LogView.LineWrapMode.WidgetWidth if self.wrap_text.isChecked()
+                                            else LogView.LineWrapMode.NoWrap)
         self.format_preview.setPlainText(formatFileMessage(self.format_example, self.draft.logging))
 
     def _browse(self):

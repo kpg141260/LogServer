@@ -122,6 +122,8 @@ Use **View > Socket panel** and **View > File panel** to show or hide the panels
 - **View > Line numbers** toggles line numbers for that view.
 - Search and filters retain separate settings for each view, including both merge previews.
 
+Use **View > Toolbar** to show or hide the toolbar containing Start, Stop, Clear display and Filter. Recheck **Toolbar** in the View menu to restore it.
+
 Focus a log pane to use keyboard navigation and selection. **Home** or **Ctrl+Up** jumps to its first visible line; **End** or **Ctrl+Down** jumps to its last. Arrow keys move the cursor, and **Shift+Arrow** extends the selection. **PgUp/PgDn** or **Alt+Up/Down** moves by a page. **Ctrl+X** and **Ctrl+C** both copy the selection while preserving the log text; macOS uses the corresponding **Command** shortcuts. See the bundled [keyboard shortcut reference](assets/help.html#keyboard-shortcuts).
 
 The status bar shows server state, connected TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; it does not exclude received severities from the display or saved logs.
@@ -138,7 +140,7 @@ Search, filters and line numbers affect the display only. Highlight keywords in 
 
 Large log panes show percentage progress along their bottom edge while filtering or highlighting text. Search indexing shows a busy indicator until matches are ready. Each pane manages its own progress, and the indicator disappears when processing finishes.
 
-**Preferences > Appearance and startup > Wrap log text** enables or disables text wrapping in all log panes, including client tabs and file previews. Wrapping is enabled by default and changes apply immediately when preferences are saved. Disabling it allows horizontal scrolling without changing saved log files.
+**Preferences > Log Format > Wrap log text** enables or disables text wrapping in all log panes, including client tabs and file previews. Wrapping is enabled by default. Toggling the checkbox updates the Log Format preview immediately; log panes update when Preferences are saved. Disabling it allows horizontal scrolling without changing saved log files.
 
 **Preferences > Colors** lets you edit separate **Light** and **Dark** color sets. Select **Edit theme**, then enter foreground/background colors as `#RRGGBB` or use the `...` color picker beside a field. Clearing a field restores its default; a blank highlight background leaves the underlying background unchanged. Switching the theme selector retains your edits without changing the application theme. **OK** saves both sets; **Cancel** discards them.
 
@@ -168,7 +170,7 @@ The output cannot overwrite either source file, including aliases to those files
 
 Per-client file names use a stable hash of the socket IP address. Connections from the same IP share a file, including devices behind the same NAT. A device cannot supply a file path. File logging applies to every severity regardless of the application diagnostic level.
 
-**Preferences > Log Format** controls saved records and shows a live example as you toggle the options:
+**Preferences > Log Format** controls saved records and shows a colored live example as you toggle the options. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords:
 
 - **Use originator's timestamp**: enabled by default; labels the peer timestamp `[DTS]` when a leading ISO-style timestamp is available.
 - **Use local timestamp**: disabled by default; adds LogScope's reception timestamp with timezone, labelled `[LTS]`. Both timestamps can be enabled together.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QTextCharFormat
 from PySide6.QtWidgets import QApplication, QDialog
 
 from common.logger import MessageFileWriter
@@ -16,6 +16,7 @@ from core.config import ConfigManager, LoggingSettings, validate
 from core.log_format import formatFileMessage
 from core.log_merge import mergeLogFiles
 from core.messages import parseMessage
+from ui.appearance import applyAppearance
 from ui.log_view import LogView, logFields
 from ui.wrappers.preferences_wrapper import PreferencesDialog
 
@@ -144,6 +145,52 @@ class LogFormatTest(unittest.TestCase):
                 getattr(dialog, name).setChecked(value)
             self.assertEqual(dialog.format_preview.toPlainText(), expected)
             self.assertEqual(formatFileMessage(self.message, dialog.draft.logging), expected)
+
+    def test_preview_renders_file_colors_and_preserves_formatted_text(self):
+        settings = self.manager.config.general
+        previous = settings.appearance
+        colors = {"critical_foreground": "#ab1234", "time_foreground": "#1256ab",
+                  "ip_foreground": "#127a32", "number_foreground": "#865200",
+                  "keyword_foreground": "#8234ab", "keyword_background": "#e3d5f0"}
+        settings.light_colors = colors | {"file_background": "#f1f2f3"}
+        settings.dark_colors = colors | {"file_background": "#111213"}
+        settings.keywords = "failed"
+        try:
+            for theme, background in (("light", "#f1f2f3"), ("dark", "#111213")):
+                with self.subTest(theme=theme):
+                    settings.appearance = theme
+                    applyAppearance(settings)
+                    dialog = PreferencesDialog(self.manager)
+                    APP.processEvents()
+                    preview = dialog.format_preview
+                    self.assertTrue(preview.isReadOnly())
+                    self.assertEqual(preview.palette().base().color().name(), background)
+                    self.assertEqual(preview.toPlainText(), formatFileMessage(dialog.format_example, dialog.draft.logging))
+
+                    def style_for(token):
+                        position = preview.toPlainText().index(token)
+                        run = next((run for run in preview.document().firstBlock().layout().formats()
+                                    if run.start <= position < run.start + run.length), None)
+                        self.assertIsNotNone(run, f"No color format for {token}")
+                        return QTextCharFormat(run.format)
+
+                    for token, role in (("CRITICAL", "critical"), (ORIGIN, "time"),
+                                        ("10.10.0.146", "ip"), ("44192", "number"), ("failed", "keyword")):
+                        self.assertEqual(style_for(token).foreground().color().name(), colors[f"{role}_foreground"])
+                    self.assertEqual(style_for("CRITICAL").fontWeight(), QFont.Weight.Bold)
+                    self.assertEqual(style_for("failed").background().color().name(), colors["keyword_background"])
+                    dialog.use_origin_timestamp.setChecked(False)
+                    dialog.use_local_timestamp.setChecked(True)
+                    dialog.add_device_ip.setChecked(False)
+                    APP.processEvents()
+                    self.assertEqual(preview.toPlainText(), formatFileMessage(dialog.format_example, dialog.draft.logging))
+                    self.assertEqual(style_for(LOCAL).foreground().color().name(), colors["time_foreground"])
+                    self.assertEqual(style_for("CRITICAL").foreground().color().name(), colors["critical_foreground"])
+                    dialog.reject()
+                    self.assertFalse(self.manager.config_path.exists())
+        finally:
+            settings.appearance = previous
+            applyAppearance(settings)
 
     def test_file_metadata_coloring_filters_and_timestamp_merge(self):
         for origin, local, ip, protocol in itertools.product((False, True), repeat=4):

@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer, Qt
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialogButtonBox, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QInputDialog, QMessageBox, QToolBar
 
 from core.messages import parseMessage
 from core.runtime import ApplicationSetup
@@ -562,6 +562,31 @@ class LogControlsTest(unittest.TestCase):
         finally:
             settings.appearance = "system"
             applyAppearance(settings)
+
+    def test_view_menu_toolbar_toggle_preserves_contents_and_tracks_visibility(self):
+        window = self.window()
+        toolbar = window.findChild(QToolBar)
+        menu = next(action.menu() for action in window.menuBar().actions() if action.text() == "&View")
+        action = next(action for action in menu.actions() if action.text() == "Toolbar")
+        self.append(window.log, "retained message")
+        original = window.log.toPlainText()
+        self.assertTrue(action.isCheckable())
+        self.assertTrue(action.isChecked())
+        self.assertTrue(toolbar.isVisible())
+        action.trigger()
+        APP.processEvents()
+        self.assertFalse(toolbar.isVisible())
+        self.assertFalse(action.isChecked())
+        self.assertTrue(window.menuBar().isVisible())
+        action.trigger()
+        APP.processEvents()
+        self.assertTrue(toolbar.isVisible())
+        self.assertTrue(action.isChecked())
+        toolbar.hide()
+        self.assertFalse(action.isChecked())
+        toolbar.show()
+        self.assertTrue(action.isChecked())
+        self.assertEqual(window.log.toPlainText(), original)
 
     def test_toolbar_statusbar_and_line_number_toggle(self):
         window = self.window()

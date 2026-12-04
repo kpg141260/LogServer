@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.32"
+__VERSION__ = "0.9.0.33"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -252,6 +252,10 @@ class MainWindow(QMainWindow):
             menu_listen.addAction(action)
 
         menu_view = self.menuBar().addMenu("&View")
+        self.show_toolbar_action = toolbar.toggleViewAction()
+        self.show_toolbar_action.setText("Toolbar")
+        menu_view.addAction(self.show_toolbar_action)
+        menu_view.addSeparator()
         self.show_socket_action = QAction("Socket panel", self)
         self.show_socket_action.setCheckable(True)
         self.show_socket_action.setChecked(True)
