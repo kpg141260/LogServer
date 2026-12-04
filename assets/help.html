@@ -5,18 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LogScope help</title>
 <style>
-body { font-family: sans-serif; }
-h2 { margin-top: 24px; }
-th { text-align: left; }
-code { font-family: monospace; }
-.screenshot-placeholder { margin-top: 12px; margin-bottom: 18px; }
-.screenshot { margin-top: 12px; margin-bottom: 18px; }
-img { max-width: 100%; height: auto; }
+body { 
+    font-family: Tahoma, Verdana, sans-serif; 
+}
+h1 { 
+    margin-top: 24px; 
+    color: rgb(42, 28, 129);
+}
+h2 { 
+    align-content: center;
+    margin-top: 24px; 
+    color: rgb(0, 90, 200);
+    border-width: 1px;
+    border-top: solid;
+    border-bottom: solid;
+    border-color:rgb(20, 90, 200);
+}
+th { 
+    text-align: left; 
+}
+code { 
+    font-family: monospace; 
+    font-size: 14px; 
+}
+.screenshot { 
+    margin-top: 12px; 
+    margin-bottom: 18px; 
+}
+img { 
+    max-width: 100%; 
+    height: auto; 
+    }
+td { 
+    font-family: "Lucida Console", "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 550;
+
+}
 </style>
 </head>
 <body>
 <!-- Screenshot filenames and replacement markup are documented in help-images/README.md. -->
-<h1>LogScope help</h1>
+<h1>LogScope Help</h1>
 <p>LogScope receives TCP and UDP event log messages from network devices such as NAS or IoT devices, displays the events in tabs - one for each client, and is able to save the events to log files. You can also open existing log files and merge files by timestamp.</p>
 <p>New installations use LogScope configuration and data folders. Existing installations persist or reuse their settings and locations when a previous configuration or state exists.</p>
 <h2>Contents</h2>
@@ -81,17 +111,29 @@ img { max-width: 100%; height: auto; }
 <p>Open <strong>Filter</strong> in the toolbar to choose severity levels, an IP address, protocol or device. Under <strong>Severity</strong>, check one or more levels; a line passes when it matches any selected level. The severity menu stays open while you select; press <strong>Esc</strong> or click outside to close it. Select <strong>All</strong> within a category to clear that category. Unchecking the last severity also restores <strong>All</strong>. Filters combine, so a line must satisfy every active category.</p>
 <p>Choose <strong>Filter &gt; Keyword...</strong> to enter one or more comma-separated keywords. A line passes when it contains any keyword, ignoring capitalization. Keywords are literal text; punctuation is not a regular expression. An empty keyword field clears this filter.</p>
 <p>Keyword filtering combines with the other categories. The number beside Filter counts active categories. <strong>Reset filters</strong> restores all lines in the active pane. Each pane retains its own filters, and filters do not alter saved files.</p>
+<p>If no lines match the active filters, the pane is blank and has no lines to scroll. The log remains loaded. Change or clear the keywords in <strong>Filter &gt; Keyword...</strong>, or choose <strong>Filter &gt; Reset filters</strong> to show all loaded lines again. New socket messages appear when they match the active filters.</p>
 <p>For large logs, percentage progress appears along the bottom of the affected pane while filters or text highlights are applied. Search indexing shows a busy indicator until matching finishes. Progress disappears when the work completes; each pane tracks its own work.</p>
 <p>The keywords in <strong>Preferences &gt; Appearance and startup</strong> add color emphasis. Use <strong>Filter &gt; Keyword...</strong> to hide nonmatching lines and highlight matching expressions.</p>
-<table class="screenshot-placeholder" id="screenshot-filters" data-image="help-images/filters.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: Filtering messages.</em></p></td></tr>
+<table class="screenshot" id="screenshot-filters" data-image="help-images/filters.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/filters.png" width="640" alt="Selecting filters">
+</td>
+<td align="left">
+<img src="help-images/Filter-keyword.png" width="240" alt="Selecting filters">
+</td>
+</tr></table>
 </table>
-<h2 id="open-and-close-a-log-file"><a name="open-and-close-a-log-file"></a>Open and close a log file</h2>
+
+<h2 id="open-and-close-a-log-file"><a name="open-and-close-a-log-file"></a>Open and Close a Log File</h2>
 <p>Choose <strong>File &gt; Open log file...</strong> and select a <code>.log</code> file. It opens in the file panel while socket reception continues. Large files display the last configured number of lines; the panel reports omitted older lines.</p>
 <p>Choose <strong>File &gt; Close log file</strong> to clear the file previews and hide the file panel. This does not delete or modify the original file.</p>
-<table class="screenshot-placeholder" id="screenshot-open-log-file" data-image="help-images/open-log-file.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: Opening a log file.</em></p></td></tr>
-</table>
+
+<table class="screenshot" id="screenshot-open-log-file" data-image="help-images/open-log-file.png" cellspacing="0" cellpadding="12" width="100%">
+<tr>
+<td align="left">
+<img src="help-images/open-log-file.png" width="640" alt="Open and close log file">
+</td></tr></table>
+
 <h2 id="merge-two-log-files"><a name="merge-two-log-files"></a>Merge two log files</h2>
 <ol>
 <li>Choose <strong>File &gt; Merge log files...</strong>, then select the first and second files.</li>
@@ -99,30 +141,52 @@ img { max-width: 100%; height: auto; }
 <li>Select <strong>Merge...</strong> beneath the previews and choose an output file.</li>
 </ol>
 <p>The merge reads the full source files, orders records by timestamp, and preserves continuation lines and duplicate records. Preview limits and filters do not restrict the output. The output cannot overwrite either source file. Invalid timestamps or file errors are reported in the window.</p>
-<table class="screenshot-placeholder" id="screenshot-merge-log-files" data-image="help-images/merge-log-files.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: Merging two log files.</em></p></td></tr>
-</table>
-<h2 id="appearance-and-saved-logs"><a name="appearance-and-saved-logs"></a>Appearance and saved logs</h2>
-<p><strong>File &gt; Preferences...</strong> controls appearance, fonts, display limits, listener settings and received-log files. The <strong>Files</strong> tab enables file logging and selects the folder, combined or per-client files, and rotation settings. Existing files are appended.</p>
+
+<h2 id="preferences"><a name="preferences"></a>Preferences</h2>
+
+<p><strong>File &gt; Preferences...</strong> controls appearance, fonts, colors, display limits, socket listener and log file settings. The <strong>Log Files</strong> tab enables file logging and selects the folder, combined or per-client files, and rotation settings. Existing files are appended.</p>
+<p>In <strong>Log Files</strong>, select <strong>Truncate application log</strong> to immediately clear the current <code>application.log</code>. Application logging continues; received-message logs and rotated backups are kept. A message in Preferences reports success or failure. This action does not require <strong>OK</strong>, and <strong>Cancel</strong> cannot restore cleared entries.</p>
+
+<p><strong>Preferences &gt; Appearance and startup &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default and applies immediately after saving Preferences. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
+
+<table class="screenshot" id="screenshot-appearance-preferences" data-image="help-images/appearance-preferences.png" cellspacing="0" cellpadding="12" width="100%">
+</td>
+<td align="left">
+<img src="help-images/appearance-preferences.png" width="640" alt="Open and close log file">
+</table></tr></table>
+
 <p>The <strong>Log Format</strong> tab previews saved records as you toggle originator time (<code>[DTS]</code>), local reception time (<code>[LTS]</code>), device IP and protocol. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Severity appears once as <code>**SEVERITY** - message</code>. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records without timestamps cannot be merged by timestamp.</p>
+
+<table class="screenshot" id="screenshot-file-logging-preferences" data-image="help-images/file-logging-preferences.png" cellspacing="0" cellpadding="12" width="100%">
+<td align="left">
+<img src="help-images/file-logging-preferences.png" width="640" alt="File logging preferences">
+</td></tr></table>
+
+<h3 id="Colors"><a name="colors"></a>Colors</h2>
+<p><strong>Preferences &gt; Colors</strong> provides separate <strong>Light</strong> and <strong>Dark</strong> color sets. Select <strong>Edit theme</strong> to edit either set without changing the application theme. Enter a foreground/background color as <code>#RRGGBB</code>, or use its <strong>...</strong> color picker. Clear a field to restore its default; blank highlight backgrounds leave the underlying background unchanged. Switching the selector keeps your edits. <strong>OK</strong> saves both sets and applies them immediately; <strong>Cancel</strong> discards your edits.</p>
+<table class="screenshot" id="screenshot-colors" data-image="help-images/color-preferences.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/color-preferences.png" width="640" alt="Color preferences">
+</td>
+<td align="left">
+<img src="help-images/color-preferences-wheel.png" width="480" alt="Color preferences selection dialog">
+</td>
+</tr></table>
+</table>
+<p>Color settings cover Find matches, keyword matches, socket panes, file panes, every severity, IP addresses, timestamps, numbers and paths. Keyword colors apply to both Preferences highlight keywords and the keyword filter. Socket/file foreground colors apply to text without severity or token coloring. Client tabs use socket colors; both merge previews use file colors. Log contents and saved files are unchanged. Severity labels keep their foreground when Find or keywords overlap them, and the selected Find match uses normal selection colors.</p>
+
+<h3 id="Socket Preferences"><a name="socket-preferences"></a>Status Bar</h2>
+<h3 id="Log Format"><a name="log-format"></a>Status Bar</h2>
+
+
+<h2 id="status-bar"><a name="status-bar"></a>Status Bar</h2>
 <p>The left side of the status bar shows server state, TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; received messages of every severity can still be displayed and saved. Internal diagnostics are recorded separately in <code>application.log</code> in the operating system&#x27;s application data folder.</p>
 <p>Use <strong>View &gt; Line numbers</strong> to toggle line numbers for the active pane. Search, filters and line numbers affect the display only.</p>
-<p><strong>Preferences &gt; Appearance and startup &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default and applies immediately after saving Preferences. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
-<p><strong>Preferences &gt; Colors</strong> provides separate <strong>Light</strong> and <strong>Dark</strong> color sets. Select <strong>Edit theme</strong> to edit either set without changing the application theme. Enter a foreground/background color as <code>#RRGGBB</code>, or use its <strong>...</strong> color picker. Clear a field to restore its default; blank highlight backgrounds leave the underlying background unchanged. Switching the selector keeps your edits. <strong>OK</strong> saves both sets and applies them immediately; <strong>Cancel</strong> discards your edits.</p>
-<p>Color settings cover Find matches, keyword matches, socket panes, file panes, every severity, IP addresses, timestamps, numbers and paths. Keyword colors apply to both Preferences highlight keywords and the keyword filter. Socket/file foreground colors apply to text without severity or token coloring. Client tabs use socket colors; both merge previews use file colors. Log contents and saved files are unchanged. Severity labels keep their foreground when Find or keywords overlap them, and the selected Find match uses normal selection colors.</p>
-<table class="screenshot-placeholder" id="screenshot-appearance-preferences" data-image="help-images/appearance-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: Appearance preferences.</em></p></td></tr>
-</table>
-<table class="screenshot-placeholder" id="screenshot-file-logging-preferences" data-image="help-images/file-logging-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: File logging preferences.</em></p></td></tr>
-</table>
-<table class="screenshot-placeholder" id="screenshot-log-format-preferences" data-image="help-images/log-format-preferences.png" border="1" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="center"><p><em>Screenshot to be added: Log format preferences.</em></p></td></tr>
-</table>
+
 <h2 id="errors-and-application-information"><a name="errors-and-application-information"></a>Errors and application information</h2>
 <p>Listener and file errors appear above the log panes. If the listener cannot bind, check the address and whether another process uses the port. After changing listener settings, Stop and Start the server. A received-log write failure stops reception; check the log folder and available storage before restarting.</p>
 <p><strong>Help &gt; Help</strong> opens this guide. <strong>Help &gt; About</strong> shows application details and the current version read from the version manifest.</p>
-<table class="screenshot-placeholder" id="screenshot-errors-status" data-image="help-images/errors-status.png" border="1" cellspacing="0" cellpadding="12" width="100%">
+<table class="screenshot" id="screenshot-errors-status" data-image="help-images/errors-status.png" cellspacing="0" cellpadding="12" width="100%">
 <tr><td align="center"><p><em>Screenshot to be added: Errors and application status.</em></p></td></tr>
 </table>
 </body>

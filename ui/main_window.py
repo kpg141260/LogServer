@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.28"
+__VERSION__ = "0.9.0.32"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -80,6 +80,8 @@ class MainWindow(QMainWindow):
         self.file_progress.hide()
         layout.addWidget(self.file_progress)
         self.log = LogView()
+        self.log.setAccessibleName("Socket log for all clients")
+        self.log.setPlaceholderText("Waiting for clients to connect...")
         self.socket_pane = QWidget()
         socket_layout = QVBoxLayout(self.socket_pane)
         socket_layout.setContentsMargins(0, 0, 0, 0)
@@ -240,9 +242,14 @@ class MainWindow(QMainWindow):
         self.close_log_action.setEnabled(False)
         self.close_log_action.triggered.connect(self.closeLogFile)
         menu.addAction(self.close_log_action)
+        menu.addSeparator()
+        menu.addAction(preferences)        
+        menu.addSeparator()
+        menu.addAction(quit_action)
 
-        for action in (self.start_action, self.stop_action, preferences, quit_action):
-            menu.addAction(action)
+        menu_listen = self.menuBar().addMenu("&Capture")
+        for action in (self.start_action, self.stop_action):
+            menu_listen.addAction(action)
 
         menu_view = self.menuBar().addMenu("&View")
         self.show_socket_action = QAction("Socket panel", self)

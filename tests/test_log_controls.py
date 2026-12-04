@@ -1,6 +1,9 @@
 import json
 import os
+import subprocess
+import sys
 import tempfile
+import textwrap
 import time
 import unittest
 from pathlib import Path
@@ -279,6 +282,71 @@ class LogControlsTest(unittest.TestCase):
         self.assertIn(second.line, view.toPlainText())
         self.assertIn(third.line, visible_text(view))
         self.assertIn("hidden live", visible_text(view))
+
+    def test_no_match_filter_allows_navigation_live_updates_and_reset(self):
+        script = textwrap.dedent("""
+            from PySide6.QtCore import QTimer, Qt
+            from PySide6.QtTest import QTest
+            from PySide6.QtWidgets import QAbstractSlider, QApplication
+            from core.config import GeneralSettings
+            from ui.log_view import LogView
+
+            app = QApplication([])
+            for pane in ("socket", "file"):
+                for wrapped in (True, False):
+                    view = LogView(pane=pane)
+                    settings = GeneralSettings()
+                    settings.wrap_text = wrapped
+                    view.configure(settings)
+                    view.resize(320, 200)
+                    view.show()
+                    lines = [f"INFO alpha row {index}" for index in range(100)]
+                    if pane == "file":
+                        view.setLines([(text, {"severity": "INFO"}) for text in lines])
+                    else:
+                        for text in lines:
+                            view.appendMessage(text)
+                    QTest.qWait(10)
+                    original = view.toPlainText()
+                    view.setFilters(keywords="absent")
+                    QTest.qWait(10)
+                    assert view.verticalScrollBar().maximum() == 0
+                    block = view.document().firstBlock()
+                    while block.isValid():
+                        assert not block.isVisible()
+                        block = block.next()
+                    heartbeat = []
+                    QTimer.singleShot(0, lambda: heartbeat.append(True))
+                    for action in (QAbstractSlider.SliderAction.SliderPageStepSub,
+                                   QAbstractSlider.SliderAction.SliderPageStepAdd):
+                        view.verticalScrollBar().triggerAction(action)
+                    for modifiers in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier):
+                        for key in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
+                            QTest.keyClick(view, key, modifiers)
+                        for key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+                            QTest.keyClick(view, key, modifiers | Qt.KeyboardModifier.AltModifier)
+                    QTest.qWait(10)
+                    assert heartbeat
+                    assert view.toPlainText() == original
+                    view.appendMessage("INFO hidden live update")
+                    assert not view.document().lastBlock().isVisible()
+                    view.appendMessage("INFO absent live match")
+                    assert view.document().lastBlock().isVisible()
+                    view.setFilters()
+                    assert view.verticalScrollBar().maximum() > 0
+                    QTest.keyClick(view, Qt.Key.Key_PageUp)
+                    QTest.qWait(10)
+                    assert view.toPlainText().startswith(original)
+                    block = view.document().firstBlock()
+                    while block.isValid():
+                        assert block.isVisible()
+                        block = block.next()
+                    view.close()
+        """)
+        result = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1],
+                                env=os.environ | {"QT_QPA_PLATFORM": "offscreen"},
+                                capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_filtered_history_stays_bounded_and_clear_discards_it(self):
         view = self.view()

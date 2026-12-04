@@ -164,7 +164,7 @@ The output cannot overwrite either source file, including aliases to those files
 
 ## Received log files
 
-Preferences selects **One combined file** or **One file per client IP**, the folder, combined file name, and rotation size/backup count. Existing files are appended. Rotation removes the oldest retained backup when the configured count is exceeded. Disabling rotation allows files to grow without a size limit.
+**Preferences > Log Files** selects **One combined file** or **One file per client IP**, the folder, combined file name, and rotation size/backup count. Existing files are appended. Rotation removes the oldest retained backup when the configured count is exceeded. Disabling rotation allows files to grow without a size limit.
 
 Per-client file names use a stable hash of the socket IP address. Connections from the same IP share a file, including devices behind the same NAT. A device cannot supply a file path. File logging applies to every severity regardless of the application diagnostic level.
 
@@ -178,6 +178,8 @@ Per-client file names use a stable hash of the socket IP address. Connections fr
 The original leading severity is normalized once as `**SEVERITY** - message`. If it is absent, the parsed message severity is used. Missing peer timestamps are omitted. Changes apply after Stop and Start and affect future records; existing files are unchanged. File viewing supports both formats. Timestamp merging uses the first timestamp in each record and rejects records saved without a timestamp.
 
 `application.log` in the standard application data folder records internal diagnostics separately. Bind failures, oversized messages, client limits, idle disconnections, and file errors are shown in the window. File-write failure stops the receiver and reports the error. TCP messages over the configured limit close that client; oversized UDP datagrams are rejected. A bounded display queue applies backpressure to reception; UDP may lose datagrams under load. Stop finishes data already read by the receiver and flushes buffered partial TCP lines; clients should finish sending before Stop.
+
+**Preferences > Log Files > Truncate application log** immediately clears the current `application.log` and reports success or failure in Preferences. Application logging continues; received-message logs and rotated backups are kept. This action does not require **OK**, and **Cancel** cannot restore cleared entries.
 
 ## Command-line overrides
 

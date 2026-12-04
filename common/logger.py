@@ -1,6 +1,6 @@
 """Append-only device logs with optional rotation and bounded open files."""
 from __future__ import annotations
-__VERSION__ = "0.1.0.25"
+__VERSION__ = "0.1.0.26"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import hashlib
@@ -79,6 +79,23 @@ class MessageFileWriter:
 class DiagnosticHandler(RotatingFileHandler):
     def handleError(self, record):
         sys.stderr.write("Cannot write application.log; check permissions and available disk space.\n")
+
+
+def truncateApplicationLog() -> None:
+    """Empty the active application log without interrupting diagnostic logging."""
+    for handler in logging.getLogger("LogScope").handlers:
+        if isinstance(handler, DiagnosticHandler):
+            handler.acquire()
+            try:
+                if handler.stream is None:
+                    raise OSError("Application log is not open.")
+                handler.flush()
+                handler.stream.seek(0)
+                handler.stream.truncate(0)
+            finally:
+                handler.release()
+            return
+    raise OSError("Application log is not open; start LogScope before truncating it.")
 
 
 class ErrorLogger:

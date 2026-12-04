@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.34"
+__VERSION__ = "0.9.0.39"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -9,10 +9,11 @@ from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFontDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QPlainTextEdit, QPushButton, QSpinBox, QStyleFactory, QTableWidget, QTableWidgetItem,
+    QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStyleFactory, QTableWidget, QTableWidgetItem,
     QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
+from common.logger import truncateApplicationLog
 from core.config import COLOR_ROLES, ConfigManager
 from core.log_format import formatFileMessage
 from core.messages import LogMessage
@@ -34,23 +35,30 @@ class PreferencesDialog(QDialog):
         self._socket()
         self._logging()
         self._logFormat()
-        note = QLabel("Socket and file changes apply when the server is next started. Display changes apply immediately.")
+        note = QLabel("Socket and file changes apply when the server is next started. Display changes and application log truncation apply immediately.")
         note.setWordWrap(True)
         root.addWidget(note)
         self.error = QLabel()
         self.error.setWordWrap(True)
-        self.error.setAccessibleName("Preferences error")
+        self.error.setAccessibleName("Preferences status")
         root.addWidget(self.error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
 
-    def _tab(self, title):
+    def _tab(self, title, *, scrollable=False):
         page = QWidget()
         form = QFormLayout(page)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.tabs.addTab(page, title)
+        if scrollable:
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+            scroll.setWidget(page)
+            self.tabs.addTab(scroll, title)
+        else:
+            self.tabs.addTab(page, title)
         return form
 
     @staticmethod
@@ -230,7 +238,7 @@ class PreferencesDialog(QDialog):
 
     def _logging(self):
         settings = self.draft.logging
-        form = self._tab("Files")
+        form = self._tab("Log Files", scrollable=True)
         self.directory = QLineEdit(settings.directory)
         browse = QPushButton("Browse...")
         browse.clicked.connect(self._browse)
@@ -254,9 +262,22 @@ class PreferencesDialog(QDialog):
         self.log_level = self._combo([(value.upper(), value) for value in ("debug", "info", "warning", "error", "critical")], settings.level)
         form.addRow("&Write received messages to log files", self.logging_enabled)
         form.addRow("&Application diagnostic level", self.log_level)
+        self.truncate_log_button = QPushButton("Truncate application log")
+        self.truncate_log_button.setAutoDefault(False)
+        self.truncate_log_button.setToolTip("Immediately clears application.log. Received logs and rotated backups are kept.")
+        self.truncate_log_button.clicked.connect(self._truncateApplicationLog)
+        form.addRow(self.truncate_log_button)
         note = QLabel("All received severities are saved to file.\nExisting files are appended.\nRotation retains the configured number of backups.\nDevices sharing an IP share a client log.")
         note.setWordWrap(True)
         form.addRow(note)
+
+    def _truncateApplicationLog(self):
+        try:
+            truncateApplicationLog()
+        except OSError as exc:
+            self.error.setText(f"Cannot truncate application log: {exc}")
+            return
+        self.error.setText("Application log truncated.")
 
     def _logFormat(self):
         form = self._tab("Log Format")
