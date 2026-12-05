@@ -1,9 +1,11 @@
+import logging
 import os
 import socket
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,6 +14,7 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog, QToolBar
 
+from common.logger import ErrorLogger
 from core.runtime import ApplicationSetup
 from core.startup import StartupPaths, setupConfiguration
 from test_log_controls import APP, highlights, visible_text
@@ -140,6 +143,69 @@ class LogFileTest(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), "file first\nfile last")
         finally:
             clipboard.clear()
+
+    def test_application_log_menu_opens_directly_and_closes_without_interrupting_logging(self):
+        window = self.window
+        actions = window.menuBar().actions()[0].menu().actions()
+        index = actions.index(window.merge_log_action)
+        self.assertTrue(actions[index + 1].isSeparator())
+        self.assertIs(actions[index + 2], window.open_app_log_action)
+        self.assertEqual(actions[index + 2].text(), "Open application log file")
+        self.assertTrue(actions[index + 3].isSeparator())
+        self.assertIs(actions[index + 4], window.close_log_action)
+        self.manager.config.logging.directory = str(self.root / "received")
+        logger = logging.getLogger("LogScope")
+        level, propagate = logger.level, logger.propagate
+        diagnostic = ErrorLogger(self.manager.config, self.paths.data_dir)
+        try:
+            diagnostic.logger.warning("application diagnostic 温度")
+            path = self.paths.data_dir / "application.log"
+            original = path.read_text(encoding="utf-8")
+            with patch("ui.main_window.QFileDialog") as file_dialog:
+                window.open_app_log_action.trigger()
+                self.assertFalse(window.open_app_log_action.isEnabled())
+                pump_until(lambda: window.file_loader is None)
+                file_dialog.assert_not_called()
+            self.assertTrue(window.open_app_log_action.isEnabled())
+            self.assertTrue(window.file_pane.isVisible())
+            self.assertIs(window.active_log, window.file_log)
+            self.assertEqual(window.file_log.toPlainText(), original.rstrip("\n"))
+            self.assertIn(str(path), window.file_label.text())
+            self.assertTrue(window.close_log_action.isEnabled())
+            window.close_log_action.trigger()
+            self.assertTrue(window.file_pane.isHidden())
+            self.assertEqual(window.file_log.toPlainText(), "")
+            self.assertFalse(window.close_log_action.isEnabled())
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            diagnostic.logger.warning("logging continues after closing preview")
+            window.open_app_log_action.trigger()
+            pump_until(lambda: window.file_loader is None)
+            self.assertIn("logging continues after closing preview", window.file_log.toPlainText())
+        finally:
+            diagnostic.shutdown()
+            logger.setLevel(level)
+            logger.propagate = propagate
+
+    def test_missing_application_log_preserves_previous_preview_and_recovers(self):
+        path = self.root / "previous.log"
+        path.write_text("WARNING keep this file", encoding="utf-8")
+        self.load(path)
+        label = self.window.file_label.text()
+        with self.assertLogs("LogScope", level="WARNING"), patch("ui.main_window.QFileDialog") as file_dialog:
+            self.window.open_app_log_action.trigger()
+            pump_until(lambda: self.window.file_loader is None)
+            file_dialog.assert_not_called()
+        self.assertEqual(self.window.file_log.toPlainText(), "WARNING keep this file")
+        self.assertEqual(self.window.file_label.text(), label)
+        self.assertIn(str(self.paths.data_dir / "application.log"), self.window.file_status.text())
+        self.assertTrue(self.window.open_app_log_action.isEnabled())
+        self.assertTrue(self.window.close_log_action.isEnabled())
+        self.paths.data_dir.mkdir(parents=True)
+        application_log = self.paths.data_dir / "application.log"
+        application_log.write_text("INFO application log now available", encoding="utf-8")
+        self.window.open_app_log_action.trigger()
+        pump_until(lambda: self.window.file_loader is None)
+        self.assertEqual(self.window.file_log.toPlainText(), "INFO application log now available")
 
     def test_file_pane_remains_hidden_until_a_successful_load(self):
         self.assertTrue(self.window.file_pane.isHidden())

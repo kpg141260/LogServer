@@ -1,5 +1,5 @@
 from __future__ import annotations
-__VERSION__ = "0.9.0.43"
+__VERSION__ = "0.9.0.46"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 from pathlib import Path
@@ -32,10 +32,10 @@ class PreferencesDialog(QDialog):
         self.tabs = QTabWidget()
         root.addWidget(self.tabs)
         self._appearance()
-        self._colors()
         self._socket()
         self._logging()
         self._logFormat()
+        self._colors()
         note = QLabel("Socket and file changes apply when the server is next started. Display changes and application log truncation apply immediately.")
         note.setWordWrap(True)
         root.addWidget(note)
@@ -279,16 +279,17 @@ class PreferencesDialog(QDialog):
 
     def _logFormat(self):
         form = self._tab("Log Format")
-        for name, label in (("use_origin_timestamp", "Use originator's timestamp"),
-                            ("use_local_timestamp", "Use local timestamp"),
+        for name, label in (("use_origin_timestamp", "Use Originator's Timestamp"),
+                            ("use_local_timestamp", "Use Local Timestamp"),
                             ("add_device_ip", "Add Device IP"),
                             ("add_device_protocol", "Add Device Protocol"),
-                            ("add_level_brackets", "Add level brackets")):
+                            ("add_level_brackets", "Add Keyword Brackets")):
             box = self._check(getattr(self.draft.logging, name))
             box.setAccessibleName(label)
             setattr(self, name, box)
             form.addRow(label, box)
             box.toggled.connect(self._updateFormatPreview)
+        self.add_level_brackets.setToolTip("Use brackets around DTS/LTS labels, device IP, protocol and severity.")
         self.wrap_text = self._check(self.draft.general.wrap_text)
         self.wrap_text.setAccessibleName("Wrap log text")
         form.addRow("Wrap log &text", self.wrap_text)

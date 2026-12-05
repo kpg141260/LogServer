@@ -1,6 +1,6 @@
-__VERSION__ = "0.9.0.7"
+__VERSION__ = "0.9.0.10"
 # ruff: noqa: UP025, UP004, I001, F401
-"""Formatting for received-log files and the Preferences preview."""
+"""Formatting for live socket views, received-log files and the Preferences preview."""
 import re
 from datetime import datetime
 
@@ -16,9 +16,9 @@ ORIGIN_SEVERITY = re.compile(
     rf"^(?:\[[ \t]*(?P<bracket>{LEVEL.pattern})[ \t]*\]|(?P<bare>{LEVEL.pattern}))"
     r"(?=[ \t]|[-:]|$)[ \t]*(?:[-:][ \t]*)?", re.IGNORECASE)
 FORMATTED_HEADER = re.compile(
-    rf"^(?:{TIMESTAMP} \[(?:LTS|DTS)\] )*"
-    r"(?:\[(?P<ip>[^\]\n]*[.:][^\]\n]*)\] )?"
-    r"(?:\[(?P<protocol>TCP|UDP)\] )?"
+    rf"^(?:{TIMESTAMP} (?:\[(?:LTS|DTS)\]|LTS|DTS) )*"
+    r"(?:(?P<ip_bracket>\[)?(?P<ip>[^\s\[\]]*[.:][^\s\[\]]*)(?(ip_bracket)\]) )?"
+    r"(?:(?P<protocol_bracket>\[)?(?P<protocol>TCP|UDP)(?(protocol_bracket)\]) )?"
     rf"(?=(?:\*\*{LEVEL.pattern}\*\*|\[{LEVEL.pattern}\]|{LEVEL.pattern}) - )"
     rf"(?:\*\*|\[)?(?P<severity>{LEVEL.pattern})(?:\*\*|\])? - ")
 
@@ -33,6 +33,8 @@ def formatFileMessage(message: LogMessage, settings) -> str:
             pass
         else:
             stamp, text = match["stamp"], text[match.end():]
+            stamp = re.sub(r"(\d{2}:\d{2}:\d{2})(Z|[+-]\d{2}:?\d{2})?$",
+                           lambda value: f"{value[1]}.000{value[2] or 'Z'}", stamp)
     match = ORIGIN_SEVERITY.match(text)
     if match:
         level = (match["bracket"] or match["bare"]).upper()

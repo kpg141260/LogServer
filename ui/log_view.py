@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.33"
+__VERSION__ = "0.9.0.34"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
@@ -28,7 +28,7 @@ PATH = (
     r"|(?<![\w.])\.[A-Za-z][\w-]*(?![\w.])"
 )
 TOKENS = re.compile(
-    rf"(?P<time>\b{TIMESTAMP}\b)"
+    rf"(?P<time>\b{TIMESTAMP}\b(?: (?:\[(?:LTS|DTS)\]|(?:LTS|DTS)\b))?)"
     rf"|(?P<ip>(?<![\w.]){IP_OCTET}(?:\.{IP_OCTET}){{3}}(?![\w.]))"
     rf"|(?P<path>{PATH})"
     r"|(?P<number>(?<![\w.])[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w.]))")
@@ -41,7 +41,7 @@ def logFields(text, previous=None):
     fields = dict.fromkeys(("severity", "ip", "protocol", "device"), "")
     header = FORMATTED_HEADER.match(text) or HEADER.match(text)
     if header:
-        fields.update({key: value or "" for key, value in header.groupdict().items()})
+        fields.update({key: value or "" for key, value in header.groupdict().items() if key in fields})
         device = DEVICE.match(text, header.end())
         fields["device"] = device[1] if device else ""
     elif text.startswith(("{", "<")):
@@ -103,6 +103,14 @@ class LogHighlighter(QSyntaxHighlighter):
         for match in TOKENS.finditer(text):
             token_style = self._style(match.lastgroup, self.format(offsets[match.start()]))
             apply(match.start(), match.end(), token_style)
+
+        if header:
+            for field in ("ip", "protocol"):
+                if field in header.re.groupindex and header[field]:
+                    start, end = header.span(field)
+                    start -= int(start > 0 and text[start - 1] == "[")
+                    end += int(end < len(text) and text[end] == "]")
+                    apply(start, end, self._style("ip", self.format(offsets[start])))
 
         for pattern in (SECTION, self.keywords, self.view._keyword_pattern):
             if pattern:

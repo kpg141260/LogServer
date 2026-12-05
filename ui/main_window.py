@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.33"
+__VERSION__ = "0.9.0.35"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxL
 from common.vt import VersionInfo
 from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
+from core.log_format import formatFileMessage
 from core.messages import SEVERITIES
 from core.server import LogScope
 from ui.appearance import applyAppearance, logColorSettings
@@ -44,6 +45,7 @@ class MainWindow(QMainWindow):
     def __init__(self, setup, parent=None):
         super().__init__(parent)
         self.manager = setup.config_manager
+        self.application_log_path = setup.paths.data_dir / "application.log"
         self.state = AppStateManager(str(setup.paths.state_file))
         self.server = None
         self.file_loader = None
@@ -238,6 +240,11 @@ class MainWindow(QMainWindow):
         self.merge_log_action = QAction("Merge log files...", self)
         self.merge_log_action.triggered.connect(self.selectMergeFiles)
         menu.addAction(self.merge_log_action)
+        menu.addSeparator()
+        self.open_app_log_action = QAction("Open application log file", self)
+        self.open_app_log_action.triggered.connect(lambda: self.loadLogFile(self.application_log_path))
+        menu.addAction(self.open_app_log_action)
+        menu.addSeparator()
         self.close_log_action = QAction("Close log file", self)
         self.close_log_action.setEnabled(False)
         self.close_log_action.triggered.connect(self.closeLogFile)
@@ -593,6 +600,7 @@ class MainWindow(QMainWindow):
         self.file_loader.progress.connect(self._fileLoadProgress)
         self.file_loader.finished.connect(self._fileLoadFinished)
         self.open_log_action.setEnabled(False)
+        self.open_app_log_action.setEnabled(False)
         self.merge_log_action.setEnabled(False)
         self.merge_button.setEnabled(False)
         self.file_status.setText("Loading log files..." if len(self.file_loader.paths) == 2 else
@@ -704,6 +712,7 @@ class MainWindow(QMainWindow):
         self.merge_worker.failed.connect(self._mergeFailed)
         self.merge_worker.finished.connect(self._mergeFinished)
         self.open_log_action.setEnabled(False)
+        self.open_app_log_action.setEnabled(False)
         self.merge_log_action.setEnabled(False)
         self.merge_button.setEnabled(False)
         self.merge_status.setText("Merging full log files by timestamp...")
@@ -738,6 +747,7 @@ class MainWindow(QMainWindow):
         path, self._merged_path = self._merged_path, None
         worker.deleteLater()
         self.open_log_action.setEnabled(True)
+        self.open_app_log_action.setEnabled(True)
         self.merge_log_action.setEnabled(True)
         self.merge_button.setEnabled(self.merge_paths is not None)
         if self._closing:
@@ -762,6 +772,7 @@ class MainWindow(QMainWindow):
         self.file_progress.hide()
         loader.deleteLater()
         self.open_log_action.setEnabled(True)
+        self.open_app_log_action.setEnabled(True)
         self.merge_log_action.setEnabled(True)
         self.merge_button.setEnabled(self.merge_paths is not None)
         if self._closing:
@@ -810,9 +821,10 @@ class MainWindow(QMainWindow):
                 break
             if kind == "message":
                 self.received += 1
-                self.log.appendMessage(value.line, value)
+                text = formatFileMessage(value, server.config.logging)
+                self.log.appendMessage(text, value)
                 key = (value.transport.lower(), value.client, value.port)
-                self._clientLog(key).appendMessage(value.line, value)
+                self._clientLog(key).appendMessage(text, value)
             elif kind in ("connected", "disconnected"):
                 self._clientConnectionChanged(value, kind == "connected")
             elif kind == "clients":

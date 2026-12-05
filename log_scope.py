@@ -1,4 +1,4 @@
-__VERSION__ = "0.9.0.30"
+__VERSION__ = "0.9.0.33"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ def main(argv=None):
         from core.startup import StartupPaths
         from ui.startup_dialog import StartupDialog
         app = QApplication([sys.argv[0]])
-        app.setDesktopFileName("logscope")
+        app.setDesktopFileName("LogScope")
         app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logscope.svg")))
         dialog = StartupDialog(StartupPaths(*(Path(value) for value in argv[1:])))
         return 0 if dialog.exec() == QDialog.DialogCode.Accepted else 2
@@ -30,7 +30,7 @@ def main(argv=None):
     from common.logger import ErrorLogger
     from ui.main_window import MainWindow
     app = QApplication([sys.argv[0]])
-    app.setDesktopFileName("logscope")
+    app.setDesktopFileName("LogScope")
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "logscope.svg")))
     try:
         diagnostic = ErrorLogger(setup.config_manager.config, setup.paths.data_dir)

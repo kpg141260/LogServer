@@ -1,6 +1,6 @@
 """OS-specific paths and the isolated first-launch setup process."""
 from __future__ import annotations
-__VERSION__ = "0.9.0.25"
+__VERSION__ = "0.9.0.31"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
 
 import os
@@ -39,10 +39,11 @@ def startupPaths() -> StartupPaths:
     paths = StartupPaths(directory(locations.GenericDataLocation),
                          directory(locations.GenericConfigLocation),
                          directory(locations.GenericStateLocation) / "logscope.state")
+    print (paths)
     if not paths.configPath().exists() and not paths.state_file.exists():
-        legacy = StartupPaths(directory(locations.GenericDataLocation, "LogServer"),
-                              directory(locations.GenericConfigLocation, "LogServer"),
-                              directory(locations.GenericStateLocation, "LogServer") / "logserver.state")
+        legacy = StartupPaths(directory(locations.GenericDataLocation, "LogScope"),
+                              directory(locations.GenericConfigLocation, "LogScope"),
+                              directory(locations.GenericStateLocation, "LogScope") / "logscope.state")
         if legacy.configPath().is_file() or legacy.state_file.is_file():
             return legacy
     return paths
@@ -57,10 +58,10 @@ def setupConfiguration(paths: StartupPaths) -> ConfigManager:
 
 def setupReason(paths: StartupPaths) -> str:
     if not AppStateManager(str(paths.state_file)).setupComplete():
-        return "Complete startup setup to continue."
+        return "Complete initial configuration to continue."
     try:
         if not paths.configPath().is_file():
-            return "Configuration is missing. Complete startup setup to continue."
+            return "Configuration is missing. Complete initial configuration to continue."
         manager = setupConfiguration(paths)
         manager.validate(manager.config)
     except (OSError, ValueError, TypeError) as exc:
@@ -148,7 +149,7 @@ def ensureStartup(paths: StartupPaths, *, force: bool = False) -> None:
     if result.returncode == 2:
         raise SystemExit(0)
     if result.returncode:
-        raise RuntimeError("Startup setup did not finish successfully.")
+        raise RuntimeError("Initial Configuration did not finish successfully.")
     reason = setupReason(paths)
     if reason:
         raise RuntimeError(reason)

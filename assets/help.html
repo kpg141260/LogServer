@@ -13,13 +13,17 @@ h1 {
     color: rgb(0, 90, 200);
 }
 h2 { 
-    align-content: center;
-    margin-top: 24px; 
+    margin-top: 12px; 
     color: rgb(0, 90, 200);
-    border-width: 1px;
-    border-top: solid;
-    border-bottom: solid;
-    border-color:rgb(20, 90, 200);
+}
+h3 { 
+    margin-top: 18px;
+    color: rgb(0, 90, 200);
+}
+h4 { 
+    margin-top: 18px;
+    margin-bottom: 6px;
+    color: rgb(0, 90, 200);
 }
 th { 
     text-align: left; 
@@ -29,7 +33,7 @@ code {
     font-size: 14px; 
 }
 .screenshot { 
-    margin-top: 24px; 
+    margin-top: 12px; 
     margin-bottom: 18px; 
 }
 img { 
@@ -42,41 +46,90 @@ td {
     font-weight: 550;
 
 }
+ul {
+    margin-top: 18px;
+    margin-bottom: 24px; 
+}
+code {
+    font-size: 12px
+}
+note {
+    margin-top: 8px;
+    margin-left: 12px;
+}
 </style>
 </head>
 <body>
 <!-- Screenshot filenames and replacement markup are documented in help-images/README.md. -->
 <h1>LogScope Help</h1>
-<p>LogScope receives TCP and UDP event log messages from network devices such as NAS or IoT devices, displays the events in tabs - one for each client, and is able to save the events to log files. You can also open existing log files and merge files by timestamp.</p>
-<p>New installations use LogScope configuration and data folders. Existing installations persist or reuse their settings and locations when a previous configuration or state exists.</p>
+
 <h2>Contents</h2>
 <ul>
-<li><a href="#start-and-stop-receiving">Start and stop receiving</a></li>
-<li><a href="#socket-and-file-panels">Socket and file panels</a></li>
+<li><a href="#general">General</a></li>
+<li><a href="#install">First Start</a></li>
+<li><a href="#start-and-stop-receiving">Capturing Log Events</a></li>
+<li><a href="#socket-and-file-panels">Socket and File Panels</a></li>
 <li><a href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
-<li><a href="#search">Search</a></li>
-<li><a href="#filter-messages">Filter messages</a></li>
+<li><a href="#search">Searching Messages</a></li>
+<li><a href="#filter-messages">Filtering Messages</a></li>
 <li><a href="#open-and-close-a-log-file">Open and close a log file</a></li>
 <li><a href="#merge-two-log-files">Merge two log files</a></li>
-<li><a href="#appearance-and-saved-logs">Appearance and saved logs</a></li>
+<li><a href="#preferences">Preferences</a></li>
+<ul>
+    <li><a href="#socket-configuration">Socket Configuration</a></li>
+    <li><a href="#Log Files">Log File Configuration</a></li>
+    <li><a href="#Log Format">General Log Format Configuration</a></li>
+    <li><a href="#Format Options">Optional Log Format Configuration</a></li>
+    <li><a href="#Keyword Brackets">Configuration of Keyword Brackets</a></li>
+    <li><a href="#Colors">Color Configuration</a></li>
+</ul>
 <li><a href="#errors-and-application-information">Errors and application information</a></li>
 </ul>
-<h2 id="start-and-stop-receiving"><a name="start-and-stop-receiving"></a>Start and stop receiving</h2>
-<ol>
-<li>Open <strong>File &gt; Preferences...</strong> and select the listener address, port and protocol on the <strong>Socket</strong> tab.</li>
-<li>Select <strong>Start</strong> in the toolbar or File menu. The endpoint above the logs shows the listening address.</li>
-<li>Select <strong>Stop</strong> to stop receiving and finish pending log writes.</li>
-</ol>
+
+<h2 id="general"><a name="general"></a>General</h2>
+<p>LogScope is a log-event capture and review tool that uses a socket listener to receive TCP and UDP event log messages from network attached devices, and displays the events in a window with tabs. Each client has their own tab and each clients events are saved the log files located on the device LogScope is running on. It also allows you to open and merge existing log files using the log timestamp as the key.</p>
+<table class="screenshot" id="screenshot-main-app" data-image="help-images/log-scope-main.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/log-scope-main.png" width="640" alt="LogScope Main Screen">
+</td></tr></table>
+
+<h2 id="install"><a name="install"></a>First Start</h2>
+<p>New installations use LogScope configuration and data folders. Existing installations persist or reuse their settings and locations when a previous configuration or state exists.</p>
+<p>The <strong>Initial Configuration</strong> dialog opens before the main window on first launch, or when setup is incomplete or saved settings need attention. Use it to choose where received logs are stored and configure the listener before capturing events.</p>
+<ul>
+<li><strong>Configuration</strong>: shows the preferences file location, normally <code>logscope.toml</code>. This path is selected automatically for your operating system and is read-only here.</li>
+<li><strong>Window state</strong>: shows the <code>logscope.state</code> file location. It records setup completion and, when persistence is enabled, window geometry. This path is also read-only.</li>
+<li><strong>Received log folder</strong>: enter a folder or choose <strong>Browse...</strong> to select where received-message log files will be written. The folder is created on saving setup when file logging is enabled. File logging, combined or per-client files, and rotation are configured in <strong>Preferences &gt; Log Files</strong>.</li>
+<li><strong>Listen on</strong>: summarizes the current bind address, port and protocol. Change these through <strong>Socket and other preferences...</strong>, then select the <strong>Socket</strong> tab. See <a href="#socket-configuration">Preferences Socket Configuration</a> for each setting.</li>
+<li><strong>Socket and other preferences...</strong>: opens the full Preferences dialog, including appearance, startup behavior, socket settings, log files, colors and log format. Choose <strong>OK</strong> to save changes. The listener starts automatically when the main window opens unless <strong>Start listening on launch</strong> is disabled in <strong>Appearance and Startup</strong>.</li>
+<li><strong>Create Applications menu launcher</strong>: available on Linux only and unchecked by default. Enable it to add LogScope to your Applications menu using its current installation location. Reopen setup to refresh the launcher after moving the application.</li>
+<li><strong>Save and Continue</strong>: validates and saves the settings, creates required folders, optionally installs the launcher, and continues to the main window. If saving fails, an error appears in this dialog; correct the problem and retry.</li>
+<li><strong>Cancel</strong>: closes setup without opening the main window. Changes already saved with <strong>OK</strong> in Preferences remain saved.</li>
+</ul>
+<p>To reopen Initial Configuration later, run <code>python log_scope.py --install</code> from a source installation, or <code>./LogScope --install</code> from the Linux executable package folder.</p>
+<table class="screenshot" id="logscope-first-start" data-image="help-images/logscope-first-start.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/logscope-first-start.png" width="640" alt="LogScope Initial Configuration">
+</td></tr></table>
+
+<h2 id="start-and-stop-receiving"><a name="start-and-stop-receiving"></a>Capturing Log Events</h2>
+<ul>
+<li>Open <strong>File &gt; Preferences...</strong> and select the listener address, port and protocol on the <strong>Socket</strong> tab. See <a href="#socket-configuration">Preferences Socket Configuration</a>.</li>
+<li>In the main menu select <strong>Capture > Start</strong>. The endpoint above the logs shows the listening address.</li>
+<li>In the main menu select <strong>Capture > Stop</strong> to stop receiving and finish pending log writes.</li>
+<li>- or - </li>
+<li>In the toolbar select <strong>Start</strong>. The endpoint above the logs shows the listening address.</li>
+<li>In the toolbar select <strong>Stop</strong> to stop receiving and finish pending log writes.</li>
+</ul>
+<note><code>The Start option is only available if Capturing is currently stopped and vice versa, the Stop option is only available if Capturing is currently running.</code></note>
 <p>The default address, <code>127.0.0.1</code>, accepts clients on the same computer. Use <code>0.0.0.0</code> to accept IPv4 devices on your network, and allow the chosen port through your firewall. Use this receiver on a trusted network; connections have no authentication or encryption.</p>
 <p>TCP clients send newline-delimited messages. UDP clients send one message per datagram. Plain text, JSON messages and syslog text are supported. In JSON, use <code>message</code> or <code>msg</code> for the message, and optionally <code>level</code> or <code>severity</code> for its severity.</p>
 <p>Socket and file-logging preferences take effect the next time you start the server. Appearance and display preferences apply immediately.</p>
-<table class="screenshot" id="screenshot-socket-preferences" data-image="help-images/socket-preferences.png" cellspacing="0" cellpadding="12" width="100%">
-<tr><td align="left">
-<img src="help-images/socket-preferences.png" width="640" alt="Socket listener settings">
-</td></tr></table>
-<h2 id="socket-and-file-panels"><a name="socket-and-file-panels"></a>Socket and file panels</h2>
+
+<h2 id="socket-and-file-panels"><a name="socket-and-file-panels"></a>Socket and File Panels</h2>
 <p>The <strong>All clients</strong> tab shows received messages together. Each client also has a separate tab. TCP tab labels show whether the client is connected. Disconnecting a client or stopping the server preserves its displayed messages.</p>
 <p>Close a client tab with its close button. <strong>All clients</strong> stays open. A client that sends more messages can recreate its tab.</p>
+<p><strong>All clients</strong> and per-client panes use <strong>Preferences &gt; Log Format</strong>, matching the active received-log file format even when file logging is disabled. Saved format changes apply to new messages after Stop and Start; existing displayed lines are retained. Filters can still use message metadata when its fields are hidden from the displayed text.</p>
 <p>Use <strong>View &gt; Socket panel</strong> and <strong>View &gt; File panel</strong> to show or hide each panel. Hiding a panel preserves its contents and does not stop reception. Click a log pane or client tab to make it the target of Search, Filter, Clear display and Line numbers.</p>
 <p>Use <strong>View &gt; Toolbar</strong> to show or hide the toolbar containing Start, Stop, Clear display and Filter. Recheck <strong>Toolbar</strong> in the View menu to restore it.</p>
 <p><strong>Clear display</strong> clears the active log view. It does not delete saved files. Display history is limited by <strong>Display line limit</strong> in Preferences; saved logs are independent of this limit.</p>
@@ -85,10 +138,9 @@ td {
 <tr><td align="left">
 <img src="help-images/socket-file-panels.png" width="640" alt="Socket listener settings">
 </td></tr></table>
-</table>
 <h2 id="keyboard-shortcuts"><a name="keyboard-shortcuts"></a>Keyboard shortcuts</h2>
 <p>Click a socket, client or file log pane to focus it. Keyboard movement and selection apply to that pane, including either merge preview. Log text remains read-only.</p>
-<table border="1" cellspacing="0" cellpadding="6" width="100%">
+<table id="table-keys" border="1" cellspacing="0" cellpadding="6" width="100%">
 <tr><th>Shortcut</th><th>Action</th></tr>
 <tr><td>Home or Ctrl+Up</td><td>Move to the start of the first visible line.</td></tr>
 <tr><td>End or Ctrl+Down</td><td>Move to the end of the last visible line.</td></tr>
@@ -100,14 +152,13 @@ td {
 <tr><td>Alt+Down or PgDn</td><td>Move down one page.</td></tr>
 </table>
 <p>Shortcuts used while Search has focus continue to edit the search field.</p>
-<h2 id="search"><a name="search"></a>Search</h2>
+<h2 id="search"><a name="search"></a>Searching Messages</h2>
 <p>Type into <strong>Search</strong> in the status bar to highlight literal text in the active pane. Enable <strong>Match case</strong> when capitalization matters. Use the adjacent buttons for the first, previous, next and last visible match. Next and previous wrap around the visible results.</p>
 <p>Use the platform&#x27;s Find shortcut, usually <strong>Ctrl+F</strong> on Linux and Windows or <strong>Command+F</strong> on macOS, to focus Search. Large-file matches and highlighting update in the background while you type. Each pane retains its own search text and case setting.</p>
 <table class="screenshot" id="screenshot-search" data-image="help-images/search.png" cellspacing="0" cellpadding="12" width="100%">
 <tr><td align="left">
 <img src="help-images/search.png" width="640" alt="Socket listener settings">
 </td></tr></table>
-</table>
 <h2 id="filter-messages"><a name="filter-messages"></a>Filter messages</h2>
 <p>Open <strong>Filter</strong> in the toolbar to choose severity levels, an IP address, protocol or device. Under <strong>Severity</strong>, check one or more levels; a line passes when it matches any selected level. The severity menu stays open while you select; press <strong>Esc</strong> or click outside to close it. Select <strong>All</strong> within a category to clear that category. Unchecking the last severity also restores <strong>All</strong>. Filters combine, so a line must satisfy every active category.</p>
 <p>Choose <strong>Filter &gt; Keyword...</strong> to enter one or more comma-separated keywords. A line passes when it contains any keyword, ignoring capitalization. Keywords are literal text; punctuation is not a regular expression. An empty keyword field clears this filter.</p>
@@ -123,11 +174,11 @@ td {
 <img src="help-images/Filter-keyword.png" width="240" alt="Selecting filters">
 </td>
 </tr></table>
-</table>
 
 <h2 id="open-and-close-a-log-file"><a name="open-and-close-a-log-file"></a>Open and Close a Log File</h2>
+<p>Choose <strong>File &gt; Open application log file</strong> to display the current installation's <code>application.log</code> directly in the file pane without a file-selection dialog. The action is after <strong>Merge log files...</strong>, with a separator before and after it. The preview uses the normal file display limit, search and filter controls. Reopen the application log to refresh its displayed snapshot; subsequent diagnostic writes are not added automatically. If the file is unavailable, an error is shown and any previous preview is kept.</p>
 <p>Choose <strong>File &gt; Open log file...</strong> and select a <code>.log</code> file. It opens in the file panel while socket reception continues. Large files display the last configured number of lines; the panel reports omitted older lines.</p>
-<p>Choose <strong>File &gt; Close log file</strong> to clear the file previews and hide the file panel. This does not delete or modify the original file.</p>
+<p>Choose <strong>File &gt; Close log file</strong> to clear the file previews and hide the file panel, including an application-log preview. This does not delete or modify the original file, and diagnostic logging continues after its preview is closed.</p>
 
 <table class="screenshot" id="screenshot-open-log-file" data-image="help-images/open-log-file.png" cellspacing="0" cellpadding="12" width="100%">
 <tr>
@@ -148,32 +199,108 @@ td {
 <p><strong>File &gt; Preferences...</strong> controls appearance, fonts, colors, display limits, socket listener and log file settings. The <strong>Log Files</strong> tab enables file logging and selects the folder, combined or per-client files, and rotation settings. Existing files are appended.</p>
 
 <table class="screenshot" id="screenshot-appearance-preferences" data-image="help-images/appearance-preferences.png" cellspacing="0" cellpadding="12" width="100%">
-</td>
-<td align="left">
+<tr><td align="left">
 <img src="help-images/appearance-preferences.png" width="640" alt="Open and close log file">
-</table></tr></table>
+</td></tr></table>
+
+<h3 id="socket-configuration"><a name="socket-configuration"></a>Socket Configuration</h3>
+<p>Open <strong>File &gt; Preferences... &gt; Socket</strong>, or select <strong>Socket and other preferences...</strong> during Initial Configuration and switch to the <strong>Socket</strong> tab.</p>
+<table class="screenshot" id="screenshot-socket-preferences" data-image="help-images/socket-preferences.png" cellspacing="0" cellpadding="12" width="100%">
+<tr><td align="left">
+<img src="help-images/socket-preferences.png" width="640" alt="Socket listener settings">
+</td></tr></table>
+<table id="table-socket-config" border="1" cellspacing="0" cellpadding="6" width="100%">
+<tr><th>Option</th><th>Purpose</th></tr>
+<tr><td>Bind address (IPv4 / IPv6)</td><td>The local address on which LogScope listens. <code>127.0.0.1</code> accepts local IPv4 clients only; <code>0.0.0.0</code> accepts IPv4 devices through any local network interface. Use <code>::1</code> for local IPv6 clients or <code>::</code> for network IPv6 clients. Remote devices must send to this computer's actual network address, not <code>0.0.0.0</code> or <code>::</code>.</td></tr>
+<tr><td>Port</td><td>The receiving port, from 1 to 65535; the default is <code>5514</code>. Configure sending devices to use the same port and allow the selected transport and port through your firewall.</td></tr>
+<tr><td>Protocol</td><td>Choose <strong>TCP</strong>, <strong>UDP</strong>, or <strong>TCP and UDP</strong>. TCP messages must end with a newline. UDP uses one message per datagram.</td></tr>
+<tr><td>Encoding</td><td>The character encoding used to decode incoming bytes: <code>utf-8</code>, <code>ascii</code>, or <code>latin-1</code>. Match the encoding used by sending devices.</td></tr>
+<tr><td>TCP listen backlog</td><td>The queue size requested for pending TCP connections waiting to be accepted.</td></tr>
+<tr><td>Maximum TCP clients</td><td>The maximum number of simultaneous TCP client connections.</td></tr>
+<tr><td>TCP idle timeout</td><td>Closes a TCP client after the configured number of seconds without received data. Set it to <strong>Disabled</strong> (0) to turn off the idle timeout.</td></tr>
+<tr><td>Receive buffer (bytes)</td><td>Requests the operating system's socket receive-buffer size and controls TCP read chunk size. This is separate from the maximum size of an individual message.</td></tr>
+<tr><td>Maximum message (bytes)</td><td>The size limit for an incoming message. Oversized messages are rejected and reported; choose a limit large enough for your devices' records.</td></tr>
+<tr><td>TCP keepalive</td><td>Enables operating-system TCP keepalive probes to help detect broken connections. Probe timing follows the operating system's settings.</td></tr>
+</table>
+<p>Choose <strong>OK</strong> to save. Socket changes take effect at the next <strong>Start</strong>; if receiving is already running, select <strong>Stop</strong> and then <strong>Start</strong>. <strong>Cancel</strong> discards unsaved Preferences changes. The listener uses plain sockets without authentication or encryption, so use a trusted network.</p>
 
 <h3 id="Log Files"><a name="log-files"></a>Log Files</h3>
 
-<p>In <strong>Log Files</strong>, select <strong>Truncate application log</strong> to immediately clear the current <code>application.log</code>. Application logging continues; received-message logs and rotated backups are kept. A message in Preferences reports success or failure. This action does not require <strong>OK</strong>, and <strong>Cancel</strong> cannot restore cleared entries.</p>
+<p>Open <strong>File &gt; Preferences...</strong> and select <strong>Log Files</strong>. This tab controls how received events are saved and provides controls for LogScope's own diagnostic log. Received-message files contain events sent by your devices; <code>application.log</code> contains LogScope's internal status, warnings and errors. They are separate logs with separate purposes.</p>
 
 <table class="screenshot" id="screenshot-appearance-preferences" data-image="help-images/file-logging-preferences.png" cellspacing="0" cellpadding="12" width="100%">
-</td>
-<td align="left">
+<tr><td align="left">
 <img src="help-images/file-logging-preferences.png" width="640" alt="Open and close log file">
-</table></tr></table>
+</td></tr></table>
+
+<h4>Received-message files</h4>
+<dl>
+<dt><strong>Log folder</strong></dt>
+<dd><p>The destination folder for received-message files and their rotated backups. Enter a path or choose <strong>Browse...</strong> to select a folder. Initial Configuration supplies the starting location. The folder must be writable; missing folders are created when file logging starts. This setting does not move existing logs or change the location of <code>application.log</code>.</p></dd>
+<dt><strong>File mode</strong></dt>
+<dd><p><strong>One combined file</strong>, the default, writes events from every client into the file specified by <strong>Combined file name</strong>. <strong>One file per client IP</strong> creates a separate file for each sending IP address, with an automatically generated name such as <code>client-&lt;identifier&gt;.log</code>. The identifier is derived from the socket IP, not a device-supplied label. Connections from the same IP share a file, including TCP and UDP traffic and devices behind the same NAT address. Source ports do not create separate files.</p></dd>
+<dt><strong>Combined file name</strong></dt>
+<dd><p>The file name used by <strong>One combined file</strong>; the default is <code>devices.log</code>. Enter a file name only, without a folder path; <strong>Log folder</strong> supplies the location. Path separators, reserved filename characters and Windows device names such as <code>CON</code> are rejected. The combined log cannot overwrite the configuration file. This field must contain a valid name even when per-client mode is selected, although per-client files use their generated names.</p></dd>
+<dt><strong>Maximum file size (bytes)</strong></dt>
+<dd><p>The size threshold used when <strong>Rotate log files</strong> is enabled. The default is <code>10485760</code> bytes; the allowed range is <code>1024</code> to <code>1073741824</code>. The writer checks the threshold before adding each record, rotating the active file when needed and continuing in a new active file. This is a rotation threshold, not a limit on incoming message size; an individual large record can exceed it. In per-client mode, the threshold applies separately to each client's file.</p></dd>
+<dt><strong>Backup count</strong></dt>
+<dd><p>The number of rotated backups retained for each received-message file, in addition to its active file. The default is <code>5</code>; the allowed range is <code>1</code> to <code>100</code>. With the default combined file, rotation creates <code>devices.log.1</code>, <code>devices.log.2</code>, and so on. <code>.1</code> is the newest backup. On subsequent rotations older backups move up one number. Once the backup slots are full, each new rotation removes the oldest backup. This count applies per file, not to the total number of files in the log folder.</p></dd>
+<dt><strong>Rotate log files</strong></dt>
+<dd><p>Enabled by default. Uses <strong>Maximum file size (bytes)</strong> and <strong>Backup count</strong> to rotate received-message files. Disable it to keep appending to each active file without automatic size-based rotation. Existing backups are not removed by disabling rotation, and active files can continue growing. These rotation controls do not change the separate rotation policy for <code>application.log</code>.</p></dd>
+<dt><strong>Write received messages to log files</strong></dt>
+<dd><p>Enabled by default. Saves received events using the selected folder, file mode and <a href="#log-format">Log Format</a>. Disable it to receive and display events without writing received-message files. All received severities are saved when file logging is enabled; display filters, display-history limits and the application diagnostic level do not exclude received records from these files. Records are written as UTF-8 text. Existing files are appended when capture starts again; they are not cleared on Start.</p></dd>
+</dl>
+
+<h4>Application diagnostics</h4>
+<dl>
+<dt><strong>Application diagnostic level</strong></dt>
+<dd><p>Chooses the minimum severity written by LogScope's internal logger. The default is <strong>INFO</strong>. <strong>DEBUG</strong> includes detailed diagnostic messages; <strong>INFO</strong> includes normal informational messages; <strong>WARNING</strong>, <strong>ERROR</strong> and <strong>CRITICAL</strong> progressively restrict output to more severe problems. Each choice also includes higher severities. The selected level appears in the main window's status bar. It takes effect when Preferences are saved and does not change the severity of device messages or which received events are saved.</p></dd>
+<dt><strong>Truncate application log</strong></dt>
+<dd><p>Immediately empties the active <code>application.log</code> in LogScope's operating-system application data folder. Logging continues into the same file, so new diagnostic messages can appear after it is cleared. Received-message files, rotated diagnostic backups and rotated received-message backups are kept. The Preferences dialog reports <strong>Application log truncated.</strong> on success, or an error if the log is unavailable or cannot be cleared. This button acts immediately without requiring <strong>OK</strong>; <strong>Cancel</strong> cannot restore cleared entries.</p></dd>
+</dl>
+
+<h4>Save and apply changes</h4>
+<p>Choose <strong>OK</strong> to validate and save the preferences. Changes to received-message file settings take effect at the next <strong>Start</strong>; if capture is running, select <strong>Stop</strong>, wait for it to finish, then select <strong>Start</strong>. Saving a different folder or file mode does not move or rewrite existing files. <strong>Cancel</strong> discards unsaved settings, while an application-log truncation already performed remains in effect.</p>
+<p>If a received-message log file cannot be created, written or rotated, LogScope reports the error and stops reception. Check the folder permissions, available disk space and access to the storage device, then restart capture after correcting the problem.</p>
 
 <h3 id="Log Format"><a name="log-format"></a>Log Format</h3>
 
-<p><strong>Preferences &gt; Log Format &gt; Wrap log text</strong> controls wrapping in every log pane. It is enabled by default. Toggling the checkbox updates the Log Format preview immediately; log panes update when Preferences are saved. Disable it to scroll long lines horizontally. Saved logs are unchanged.</p>
-
-<p>The <strong>Log Format</strong> tab previews saved records as you toggle originator time (<code>[DTS]</code>), local reception time (<code>[LTS]</code>), device IP and protocol. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records without timestamps cannot be merged by timestamp.</p>
-<p><strong>Add level brackets</strong> controls whether the severity appears as <code>[SEVERITY] - message</code> or <code>SEVERITY - message</code>. It is disabled by default, and toggling it updates the preview immediately. File viewing supports both styles and records using <code>**SEVERITY**</code>.</p>
+<p>The <strong>Log Format</strong> tab allows you to define the format of the log events for Socket and file. It has a preview box that shows the format shared by live socket messages and saved received logs as you toggle originator time (<code>DTS</code> or <code>[DTS]</code>), local reception time (<code>LTS</code> or <code>[LTS]</code>), device IP and protocol. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords. Originator time and IP are enabled by default; local time and protocol are disabled. Both timestamps can be selected together. Missing originator timestamps are omitted. Changes apply at the next Start without rewriting existing files. Records withouts timestamps cannot be merged by timestamp.</p>
 
 <table class="screenshot" id="screenshot-file-logging-preferences" data-image="help-images/log-format-preferences.png" cellspacing="0" cellpadding="12" width="100%">
-<td align="left">
+<tr><td align="left">
 <img src="help-images/log-format-preferences.png" width="640" alt="File logging preferences">
-</td></tr></table>
+</td></tr>
+</table>
+
+<h3 id="Format Options"><a name="log-format-options"></a>Format Options</h3>
+<table id="table-log-format-options" border="1" cellspacing="0" cellpadding="6" width="60%">
+<tr><th>Field</th><th>Function</th></tr>
+<tr><td>Use originator's timestamp</td><td>Uses the timestamp provided by the originator of the event. Whole-second timestamps gain <code>.000</code>; if no timezone is supplied, <code>Z</code> is added, treating that timestamp as UTC. For example, <code>2026-12-05T07:49:49</code> becomes <code>2026-12-05T07:49:49.000Z</code>. Existing fractional seconds and explicit timezone offsets are preserved. This formatting is shared by the preview, live socket panes and newly saved received logs; existing files and the raw message remain unchanged.</td></tr>
+<tr><td>Use local timestamp</td><td>Uses the local timestamp of time the event is received</td></tr>
+<tr><td>Add Device IP</td><td>Adds the IP address IPv4 or IPv6 to the event message received</td></tr>
+<tr><td>Add Device Protocol</td><td>Adds the socket protocol (TCP, UDP or both) to the event message received</td></tr>
+<tr><td>Add Keyword Brackets</td><td>Adds [] brackets around key sections in the event message, see <a href="#keyword-brackets">below</a> for more details.</td></tr>
+<tr><td>Wrap Log Text</td><td>Controls wrapping in every log pane. It is enabled by default. Toggling the checkbox updates the Log Format preview immediately; log panes update when Preferences are saved. Disable it to scroll long lines horizontally. Saved logs are unchanged.</td></tr>
+</table>
+
+<h3 id="Keyword Brackets"><a name="keyword-brackets"></a>Keyword Brackets</h3>
+<p><strong>Add level brackets</strong> adds square brackets around timestamp labels, the device IP, protocol and severity. It is disabled by default, and toggling it updates the preview immediately.</p>
+
+<table id="table-log-format-options-brackets" border="1" cellspacing="0" cellpadding="6" width="60%">
+<tr><th>Field</th><th>Brackets off</th><th>Brackets on</th></tr>
+<tr><td>Originator's timestamp</td><td><code>DTS</code></td><td><code>[DTS]</code></td></tr>
+<tr><td>Local timestamp</td><td><code>LTS</code></td><td><code>[LTS]</code></td></tr>
+<tr><td>IP</td><td><code>10.10.0.146</code></td><td><code>[10.10.0.146]</code></td></tr>
+<tr><td>Protocol</td><td><code>TCP</code></td><td><code>[TCP]</code></td></tr>
+<tr><td>Severity</td><td><code>ERROR</code></td><td><code>[ERROR]</code></td></tr>
+</table>
+
+<ul>
+<li>Timestamp labels use the timestamp colors;</li>
+<li>Device IP addresses, including IPv6, and protocols use the IP address colors;</li>
+<li>File viewing and filtering accept bracketed, unbracketed and mixed metadata styles, including records using <code>**SEVERITY**</code>;</li>
+</ul>
 
 <h3 id="Colors"><a name="colors"></a>Colors</h3>
 <p><strong>Preferences &gt; Colors</strong> provides separate <strong>Light</strong> and <strong>Dark</strong> color sets. Select <strong>Edit theme</strong> to edit either set without changing the application theme. Enter a foreground/background color as <code>#RRGGBB</code>, or use its <strong>...</strong> color picker. Clear a field to restore its default; blank highlight backgrounds leave the underlying background unchanged. Switching the selector keeps your edits. <strong>OK</strong> saves both sets and applies them immediately; <strong>Cancel</strong> discards your edits.</p>
@@ -185,7 +312,6 @@ td {
 <img src="help-images/color-preferences-wheel.png" width="480" alt="Color preferences selection dialog">
 </td>
 </tr></table>
-</table>
 <p>Color settings cover Find matches, keyword matches, socket panes, file panes, every severity, IP addresses, timestamps, numbers and paths. Keyword colors apply to both Preferences highlight keywords and the keyword filter. Socket/file foreground colors apply to text without severity or token coloring. Client tabs use socket colors; both merge previews use file colors. Log contents and saved files are unchanged. Severity labels keep their foreground when Find or keywords overlap them, and the selected Find match uses normal selection colors.</p>
 
 <h2 id="status-bar"><a name="status-bar"></a>Status Bar</h2>

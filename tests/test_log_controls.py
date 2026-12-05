@@ -1,9 +1,11 @@
+import itertools
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -16,8 +18,10 @@ from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QInputDialog, QMessageBox, QToolBar
 
+from common.logger import MessageFileWriter
 from core.messages import parseMessage
 from core.runtime import ApplicationSetup
+from core.server import LogScope
 from core.startup import StartupPaths, setupConfiguration
 from ui import appearance
 from ui.appearance import applyAppearance, logColors
@@ -88,6 +92,67 @@ class LogControlsTest(unittest.TestCase):
         message = parseMessage(payload, (ip, 5514), protocol, "utf-8")
         view.appendMessage(message.line, message)
         return message
+
+    def test_queued_socket_messages_match_files_in_all_client_views(self):
+        payload = json.dumps({"level": "ERROR", "device": "sensor",
+                              "message": "2026-10-29 05:35:29 ERROR first\nsecond"}).encode()
+        for brackets, metadata, transport in itertools.product((False, True), (False, True), ("tcp", "udp")):
+            with self.subTest(brackets=brackets, metadata=metadata, transport=transport):
+                settings = self.manager.config.logging
+                settings.directory = str(self.paths.data_dir / f"{brackets}-{metadata}-{transport}")
+                for name in ("use_origin_timestamp", "use_local_timestamp", "add_device_ip", "add_device_protocol"):
+                    setattr(settings, name, metadata)
+                settings.add_level_brackets = brackets
+                window = self.window()
+                server = LogScope(self.manager.config)
+                server.thread = threading.Thread()
+                writer = MessageFileWriter(server.config.logging)
+                try:
+                    server._deliver(payload, ("10.10.0.146", 5514), transport, writer)
+                finally:
+                    writer.close()
+                event = server.events.get_nowait()
+                message = event[1]
+                original = message.text, message.raw
+                server.events.put_nowait(event)
+                expected = (Path(settings.directory) / settings.summary_file).read_text(encoding="utf-8").rstrip("\n")
+                settings.add_level_brackets = not brackets
+                settings.add_device_ip = not metadata
+                window.server = server
+                window._drain()
+                client_view = window.client_logs[(transport, "10.10.0.146", 5514)]
+                for view in (window.log, client_view):
+                    self.assertEqual(view.toPlainText(), expected)
+                    self.assertEqual(view.filterValues()["ip"], {"10.10.0.146"})
+                    self.assertEqual(view.filterValues()["protocol"], {transport.upper()})
+                    view.setFilters(device="sensor", severity="ERROR")
+                    self.assertIn("first", visible_text(view))
+                    self.assertIn("second", visible_text(view))
+                    view.setFilters(ip="192.0.2.99")
+                    self.assertEqual(visible_text(view), "")
+                self.assertEqual((message.text, message.raw), original)
+                self.assertEqual(window.received, 1)
+                self.assertIsNone(window.server)
+
+    def test_queued_socket_formatting_works_with_file_logging_disabled(self):
+        settings = self.manager.config.logging
+        settings.enabled = False
+        settings.use_origin_timestamp = settings.use_local_timestamp = False
+        settings.add_device_ip = settings.add_device_protocol = False
+        settings.add_level_brackets = True
+        window = self.window()
+        server = LogScope(self.manager.config)
+        server.thread = threading.Thread()
+        writer = MessageFileWriter(server.config.logging)
+        try:
+            server._deliver(b"ERROR live only", ("10.10.0.146", 5514), "tcp", writer)
+        finally:
+            writer.close()
+        window.server = server
+        window._drain()
+        self.assertEqual(window.log.toPlainText(), "[ERROR] - live only")
+        self.assertEqual(window.client_logs[("tcp", "10.10.0.146", 5514)].toPlainText(), "[ERROR] - live only")
+        self.assertFalse(Path(settings.directory).exists())
 
     def test_device_parsing_handles_plain_invalid_and_json_values(self):
         for payload, expected in ((b"INFO plain", ""), (b'{"broken":', ""), (b"[]", ""),

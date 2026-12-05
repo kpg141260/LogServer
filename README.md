@@ -26,7 +26,9 @@ The `.zip` extension alone does not identify a Windows package; check the packag
 2. Extract the complete archive into a permanent folder using your archive manager. Keep the executable and its accompanying files together, including the `_internal` folder. A separate Python or pip installation is unnecessary for the executable package.
 3. Open a terminal in the extracted folder containing the application executable. LogScope builds launch with `./LogScope`; if extraction did not preserve executable permissions, run `chmod +x LogScope` first. Older packages retain their original executable names.
 
-First launch opens setup as described below. Keep the extracted folder for subsequent launches. Executable-package installation has not been verified here.
+First launch opens setup as described below. Keep the extracted folder for subsequent launches.
+
+The local Linux x86_64 build is in `dist/LogScope`; launch it from this checkout with `./dist/LogScope/LogScope`. It bundles Python and Qt, with application modules precompiled as `.pyc` files. Python source files, tests and the `docs/` folder are excluded; the in-app HTML help and its images remain included. Command-line startup and the compiled UI have been checked with Qt's offscreen platform; native desktop installation remains unverified for this build.
 
 ### Install from source code
 
@@ -114,6 +116,8 @@ The display colors severity, timestamps, IP addresses, paths, numeric values, co
 
 The **All clients** tab combines incoming messages. Separate client tabs identify the transport, IP address and source port; TCP tabs also show **Connected** or **Disconnected**. Disconnecting or stopping reception preserves displayed messages. Close an individual client tab with its close button; further messages from that client can recreate it. **All clients** stays open.
 
+**All clients** and per-client panes use **Preferences > Log Format**, matching the active received-log file format even when file logging is disabled. Saved format changes apply to new messages after Stop and Start; existing displayed lines are retained. Filters can still use message metadata when its fields are hidden from the displayed text.
+
 ![LogScope main screen](docs/images/ls_20261120_135647.png)
 
 Use **View > Socket panel** and **View > File panel** to show or hide the panels. Hiding either panel preserves its contents and does not stop reception. Click a log pane or client tab to target its controls:
@@ -152,6 +156,8 @@ Defaults are defined in `ui/appearance.py`. Per-user overrides are saved in the 
 
 Choose **File > Open log file...** to load an existing file into the file panel while socket reception continues. Files are read in the background as UTF-8, accepting a byte-order mark and replacing invalid bytes. The preview retains the last **Display line limit** lines from Preferences and reports omitted older lines. **File > Close log file** clears file previews and hides the panel without modifying source files.
 
+Choose **File > Open application log file** to open the active installation's `application.log` directly in the same file panel, without a file-selection dialog. This action appears after **Merge log files...**, between separators. **Close log file** closes its preview without interrupting diagnostic logging. Reopen it to refresh the displayed snapshot; later writes are not added automatically.
+
 A progress bar above the panels shows file-reading progress, including both files when opening merge previews. It then shows a busy indicator while the previews are prepared, and disappears when loading finishes or is cancelled or fails.
 
 To merge files:
@@ -170,13 +176,23 @@ The output cannot overwrite either source file, including aliases to those files
 
 Per-client file names use a stable hash of the socket IP address. Connections from the same IP share a file, including devices behind the same NAT. A device cannot supply a file path. File logging applies to every severity regardless of the application diagnostic level.
 
-**Preferences > Log Format** controls saved records and shows a colored live example as you toggle the options. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords:
+**Preferences > Log Format** controls live socket text and saved received-log records, and shows a colored example as you toggle the options. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords:
 
-- **Use originator's timestamp**: enabled by default; labels the peer timestamp `[DTS]` when a leading ISO-style timestamp is available.
-- **Use local timestamp**: disabled by default; adds LogScope's reception timestamp with timezone, labelled `[LTS]`. Both timestamps can be enabled together.
+- **Use originator's timestamp**: enabled by default; labels the peer timestamp `DTS` when a leading ISO-style timestamp is available. Whole-second timestamps gain `.000`; when no timezone is supplied, `Z` is added, treating that timestamp as UTC. For example, `2026-12-05T07:49:49` becomes `2026-12-05T07:49:49.000Z`. Existing fractional seconds and explicit timezone offsets are preserved.
+- **Use local timestamp**: disabled by default; adds LogScope's reception timestamp with timezone, labelled `LTS`. Both timestamps can be enabled together.
 - **Add Device IP**: enabled by default.
 - **Add Device Protocol**: disabled by default.
-- **Add level brackets**: disabled by default; show the severity as `[LEVEL]` when enabled, or `LEVEL` when disabled. The preview updates immediately.
+- **Add level brackets**: disabled by default; adds square brackets around timestamp labels, the device IP, protocol and severity. The preview updates immediately.
+
+| Field | Brackets off | Brackets on |
+| --- | --- | --- |
+| Originator timestamp label | `DTS` | `[DTS]` |
+| Reception timestamp label | `LTS` | `[LTS]` |
+| Device IP | `10.10.0.146` | `[10.10.0.146]` |
+| Protocol | `TCP` | `[TCP]` |
+| Severity | `ERROR` | `[ERROR]` |
+
+Timestamp labels use the timestamp colors. Device IP addresses, including IPv6, and protocols use the IP address colors. File viewing and filtering accept bracketed, unbracketed and mixed metadata styles.
 
 The original leading severity is normalized once as `SEVERITY - message`, or `[SEVERITY] - message` when **Add level brackets** is enabled. If it is absent, the parsed message severity is used. Missing peer timestamps are omitted. Changes apply after Stop and Start and affect future records; existing files are unchanged. File viewing recognizes both level styles and records using `**SEVERITY**`. Timestamp merging uses the first timestamp in each record and rejects records saved without a timestamp.
 
