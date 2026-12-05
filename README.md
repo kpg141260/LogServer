@@ -1,4 +1,4 @@
-# LogScope 0.9.023 (Pre-Release)
+# LogScope 0.9.0.46
 
 Cross-platform Python/PySide6 desktop log receiver for IoT and other devices. Receives TCP and UDP messages in client tabs, displays colored text, and optionally writes every received severity to combined or per-client files. Open existing log files alongside live traffic, search and filter each pane independently, or merge two files by timestamp.
 
