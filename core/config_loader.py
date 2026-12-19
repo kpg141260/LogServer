@@ -19,7 +19,7 @@ def load_config(argv=None) -> ApplicationSetup:
     parser.add_argument("--install", action="store_true", help="Open initial configuration")
     parser.add_argument("--host", help="Bind IPv4 or IPv6 address")
     parser.add_argument("--port", type=int, help="Listening port")
-    parser.add_argument("--protocol", choices=("tcp", "udp", "both"))
+    parser.add_argument("--protocol", choices=("tcp", "udp", "both", "disabled"))
     args = parser.parse_args(argv)
     try:
         paths = startupPaths()

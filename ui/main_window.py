@@ -1,5 +1,6 @@
 __VERSION__ = "0.9.0.35"
 # ruff: noqa: RUF100, UP025, UP004, I001, F401
+from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 import logging
@@ -10,11 +11,12 @@ from PySide6.QtCore import QEvent, QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QSplitter, QStyle, QTabBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget
 
+from common.logger import MessageFileWriter, setDiagnosticLevel
 from common.vt import VersionInfo
 from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
 from core.log_format import formatFileMessage
-from core.messages import SEVERITIES
+from core.messages import SEVERITIES, levelEvent
 from core.server import LogScope
 from ui.appearance import applyAppearance, logColorSettings
 from ui.help_dialog import HelpDialog
@@ -61,6 +63,8 @@ class MainWindow(QMainWindow):
         self.connected_clients = set()
         self._closing = False
         self._stop_time = None
+        self._configured_levels = (self.manager.config.logging.level, self.manager.config.logging.received_level)
+        self._pending_level_events = []
         self.setWindowTitle(f"LogScope {VERSION}")
         self.resize(1000, 650)
         self.setMinimumSize(500, 300)
@@ -225,6 +229,10 @@ class MainWindow(QMainWindow):
         self.log_level_label = QLabel()
         status_layout.addWidget(self.status_label)
         status_layout.addWidget(self.log_level_label)
+        self.log_level_label.setToolTip("Application diagnostic level")
+        self.received_level_label = QLabel()
+        self.received_level_label.setToolTip("Minimum severity for received events (NOTICE includes EMERGENCY through NOTICE)")
+        status_layout.addWidget(self.received_level_label)
         self.statusBar().addWidget(status_controls)
         self.statusBar().addPermanentWidget(search_controls)
         find = QAction("Find", self)
@@ -327,7 +335,7 @@ class MainWindow(QMainWindow):
             logging.getLogger("LogScope").warning("Cannot read application version", exc_info=True)
             version = "unavailable"
         QMessageBox.about(self, "About LogScope", f"LogScope {version}\n\n"
-                          "TCP and UDP log receiver with live client tabs, log-file viewing and timestamp-ordered merging.\n\n"
+                          "Syslog, TCP/UDP, GELF and HTTP log receiver with live client tabs, log-file viewing and timestamp-ordered merging.\n\n"
                           "Built with Python and PySide6.\n\n"
                           "Copyright (c) 2026 Peter Gossler\nMIT License")
 
@@ -339,7 +347,7 @@ class MainWindow(QMainWindow):
         self.filter_menu.clear()
         values = self.active_log.filterValues()
         values["severity"].update(SEVERITIES)
-        values["protocol"].update(("TCP", "UDP", "APP"))
+        values["protocol"].update(("TCP", "UDP", "TLS", "HTTP", "HTTPS", "APP"))
         for key, label in (("severity", "Severity"), ("ip", "IP"), ("protocol", "Protocol"), ("device", "Device")):
             if key == "severity":
                 menu = _SeverityMenu(label, self.filter_menu)
@@ -474,14 +482,15 @@ class MainWindow(QMainWindow):
         address = f"[{address}]" if ":" in address else address
         state = "Connected" if key in self.connected_clients else "Disconnected"
         title = f"{transport.upper()} {address}:{port}"
-        if transport == "tcp":
+        if transport in ("tcp", "tls", "http", "https"):
             title += f" ({state})"
         view = self.client_logs[key]
         view.setAccessibleName(title)
         self.socket_tabs.setTabText(self.socket_tabs.indexOf(view), title)
 
     def _clientConnectionChanged(self, peer, connected):
-        key = ("tcp", peer[0], peer[1])
+        transport = peer[2] if len(peer) == 3 and isinstance(peer[2], str) else "tcp"
+        key = (transport, peer[0], peer[1])
         if connected:
             self.connected_clients.add(key)
             self._clientLog(key)
@@ -514,6 +523,9 @@ class MainWindow(QMainWindow):
         background = colors[f"{level}_background"]
         self.log_level_label.setText(level.lower())
         self.log_level_label.setStyleSheet(f"color: {color};" + (f" background-color: {background};" if background else ""))
+        received = self.manager.config.logging.received_level
+        self.received_level_label.setText(f"RX: {received}")
+        self.received_level_label.setStyleSheet(f"color: {colors[f'{received}_foreground']};")
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -524,13 +536,38 @@ class MainWindow(QMainWindow):
         applyAppearance(config.general)
         for view in (self.log, *self.client_logs.values(), self.file_log, self.second_file_log):
             view.configure(config.general)
-        logging.getLogger("LogScope").setLevel(config.logging.level.upper())
+        setDiagnosticLevel(logging.getLogger("LogScope"), config.logging.level)
         self._updateLogLevel()
+        current = (config.logging.level, config.logging.received_level)
+        previous, self._configured_levels = self._configured_levels, current
+        if previous != current:
+            if self.server is None:
+                self._writeLevelEvent(levelEvent(current, previous), config.logging)
+            elif not self.server.updateLevels(*current):
+                # A stopping receiver still owns its writer; persist after it closes.
+                self._pending_level_events.append((levelEvent(current, previous), deepcopy(config.logging)))
         if self.server is None:
             settings = config.socket
-            self.endpoint.setText(f"{settings.protocol.upper()} | {settings.host}:{settings.port}")
+            self.endpoint.setText(settings.endpointSummary())
         else:
             self.endpoint.setText("Preferences saved. Stop and Start the server to apply socket and file changes.")
+
+    def _writeLevelEvent(self, event, settings):
+        """Record a change made while capture is stopped; do not open a second live writer."""
+        writer = None
+        try:
+            if settings.enabled:
+                writer = MessageFileWriter(settings)
+                writer.write(event)
+        except (OSError, ValueError) as exc:
+            self._notice("ERROR", f"Cannot write level event: {exc}")
+        finally:
+            if writer is not None:
+                try:
+                    writer.close()
+                except OSError as exc:
+                    self._notice("ERROR", f"Cannot close level event log: {exc}")
+        self.log.appendMessage(formatFileMessage(event, settings), event)
 
     def openPreferences(self):
         PreferencesDialog(self.manager, self).exec()
@@ -825,24 +862,36 @@ class MainWindow(QMainWindow):
                 self.log.appendMessage(text, value)
                 key = (value.transport.lower(), value.client, value.port)
                 self._clientLog(key).appendMessage(text, value)
+            elif kind == "audit":
+                self.log.appendMessage(formatFileMessage(value, server.config.logging), value)
             elif kind in ("connected", "disconnected"):
                 self._clientConnectionChanged(value, kind == "connected")
             elif kind == "clients":
                 self.clients = value
             elif kind == "started":
                 settings = server.config.socket
-                self.endpoint.setText(f"Listening: {settings.protocol.upper()} | {value[0]}:{value[1]}")
+                self.endpoint.setText(f"Listening: {settings.endpointSummary()}")
                 self._server_state = "Listening"
             elif kind in ("warning", "error"):
                 self._notice(kind.upper(), value)
+        if server.events.empty():
+            while True:
+                try:
+                    value = server.audit_events.get_nowait()
+                except queue.Empty:
+                    break
+                self.log.appendMessage(formatFileMessage(value, server.config.logging), value)
         self._status(self._server_state)
         if not server.thread.is_alive() and server.events.empty():
             self.clients = 0
             for key in tuple(self.connected_clients):
-                self._clientConnectionChanged(key[1:], False)
+                self._clientConnectionChanged((key[1], key[2], key[0]), False)
             if server.failure and self.error.text() != server.failure:
                 self._notice("ERROR", server.failure)
             self.server = None
+            for event, settings in self._pending_level_events:
+                self._writeLevelEvent(event, settings)
+            self._pending_level_events.clear()
             self.start_action.setEnabled(True)
             self.stop_action.setEnabled(False)
             self._stop_time = None

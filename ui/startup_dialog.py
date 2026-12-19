@@ -68,7 +68,7 @@ class StartupDialog(QDialog):
 
     def _summary(self):
         settings = self.manager.config.socket
-        self.summary.setText(f"Listen on {settings.host}:{settings.port} ({settings.protocol.upper()}).\nUse 0.0.0.0 in Preferences to accept IPv4 devices on your network.")
+        self.summary.setText(f"Listen on {settings.endpointSummary()}.\nUse 0.0.0.0 in Preferences to accept IPv4 devices on your network.")
 
     def _browse(self):
         folder = QFileDialog.getExistingDirectory(self, "Received log folder", self.directory.text())

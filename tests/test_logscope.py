@@ -234,7 +234,8 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual([m.text for m in messages], ["INFO 温度 24°C", "ERROR ^sensor^ failed", "last line"])
         self.assertEqual(messages[1].level, "ERROR")
         stored = (Path(server.config.logging.directory) / "devices.log").read_text(encoding="utf-8")
-        self.assertEqual(stored.splitlines(), ["127.0.0.1 INFO - 温度 24°C",
+        self.assertIn("[LogScope level event] Capture started", stored.splitlines()[0])
+        self.assertEqual(stored.splitlines()[1:], ["127.0.0.1 INFO - 温度 24°C",
                                                "127.0.0.1 ERROR - ^sensor^ failed",
                                                "127.0.0.1 INFO - last line"])
 
@@ -330,7 +331,9 @@ class ProjectTest(unittest.TestCase):
                 server.thread.join(3)
         self.assertFalse(server.thread.is_alive())
         self.assertEqual(server.failure, "disk full")
-        self.assertEqual((Path(server.config.logging.directory) / "devices.log").read_text(), "")
+        lines = (Path(server.config.logging.directory) / "devices.log").read_text().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("[LogScope level event] Capture started", lines[0])
 
     def test_cli_overrides_toml_without_changing_saved_settings(self):
         with patch("core.startup.QStandardPaths.writableLocation",
@@ -678,10 +681,12 @@ class ProjectTest(unittest.TestCase):
             client.sendall((source + "\n").encode())
         pump_until(lambda: window.received == 1)
         displayed = window.log.toPlainText()
-        self.assertEqual(displayed, "2026-10-29 04:52:39.000Z DTS 127.0.0.1 INFO - "
+        self.assertIn("[LogScope level event] Capture started", displayed.splitlines()[0])
+        self.assertEqual(displayed.splitlines()[-1], "2026-10-29 04:52:39.000Z DTS 127.0.0.1 INFO - "
                          "as_wifi_watchdog 536966416 has completed [41232 bytes free]")
         stored = (Path(self.manager.config.logging.directory) / "devices.log").read_text()
-        self.assertEqual(stored, "2026-10-29 04:52:39.000Z DTS 127.0.0.1 INFO - "
+        self.assertIn("[LogScope level event] Capture started", stored.splitlines()[0])
+        self.assertEqual(stored.splitlines()[-1] + "\n", "2026-10-29 04:52:39.000Z DTS 127.0.0.1 INFO - "
                          "as_wifi_watchdog 536966416 has completed [41232 bytes free]\n")
         window.close()
         pump_until(lambda: not window.isVisible())

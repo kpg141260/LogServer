@@ -12,7 +12,19 @@ from pathlib import Path
 
 from core.config import LoggingSettings
 from core.log_format import formatFileMessage
-from core.messages import LogMessage
+from core.messages import LogMessage, passesSeverity
+
+
+# Map Syslog order onto Python's increasing-severity diagnostic levels.
+DIAGNOSTIC_LEVELS = {"debug": logging.DEBUG, "info": logging.INFO, "notice": 25,
+                     "warning": logging.WARNING, "error": logging.ERROR, "critical": logging.CRITICAL,
+                     "alert": 60, "emergency": 70}
+for name in ("notice", "alert", "emergency"):
+    logging.addLevelName(DIAGNOSTIC_LEVELS[name], name.upper())
+
+
+def setDiagnosticLevel(logger: logging.Logger, level: str) -> None:
+    logger.setLevel(DIAGNOSTIC_LEVELS[level])
 
 
 class CheckedFileHandler(logging.FileHandler):
@@ -54,10 +66,12 @@ class MessageFileWriter:
         return handler
 
     def write(self, message: LogMessage) -> None:
-        if not self.settings.enabled:
+        if not self.settings.enabled or (not message.audit and not passesSeverity(message.level, self.settings.received_level)):
             return
         filename = self.settings.summary_file
-        if self.settings.mode == "client":
+        if self.settings.mode == "client" and message.audit:
+            filename = "server-events.log"
+        elif self.settings.mode == "client":
             # File identity follows the socket IP, never a device-provided name.
             identity = hashlib.sha256(message.client.encode("utf-8")).hexdigest()[:12]
             filename = f"client-{identity}.log"
@@ -102,7 +116,7 @@ class ErrorLogger:
     def __init__(self, config, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
         self.logger = logging.getLogger("LogScope")
-        self.logger.setLevel(config.logging.level.upper())
+        setDiagnosticLevel(self.logger, config.logging.level)
         self.logger.propagate = False
         self.handler = DiagnosticHandler(directory / "application.log", mode="a", encoding="utf-8",
                                            maxBytes=1048576, backupCount=3)

@@ -1,6 +1,6 @@
 # LogScope 0.9.0.46
 
-Cross-platform Python/PySide6 desktop log receiver for IoT and other devices. Receives TCP and UDP messages in client tabs, displays colored text, and optionally writes every received severity to combined or per-client files. Open existing log files alongside live traffic, search and filter each pane independently, or merge two files by timestamp.
+Cross-platform Python/PySide6 desktop log receiver for IoT and other devices. Receives plain text, JSON, Syslog (UDP, TCP and TLS), GELF (UDP/TCP/HTTP), and HTTP/HTTPS log events in client tabs, displays colored text, and optionally writes admitted messages to combined or per-client files. Open existing log files alongside live traffic, search and filter each pane independently, or merge two files by timestamp.
 
 ![LogScope main screen](docs/images/ls_20261120_135647.png)
 
@@ -72,9 +72,9 @@ First launch opens setup before the main window. Choose the received-log folder 
 
 New installations use LogScope configuration and data folders, with `logscope.toml` preferences and `logscope.state` window/setup state. Existing installations automatically reuse their previous settings and log locations when no LogScope configuration or state exists; files are not moved or rewritten by this compatibility lookup.
 
-The default listener is TCP on `127.0.0.1:5514`. To receive IPv4 devices on your network, set the bind address to `0.0.0.0` in Preferences and permit the selected port through your firewall. For IPv6, use an explicit address such as `::1` or `::`; IPv6 listeners accept IPv6 clients. Select TCP, UDP, or both on the configured port. Start/Stop controls the listener; socket and file changes apply at the next Start. Appearance, fonts, display limit, and keywords apply immediately.
+The default listener is TCP on `127.0.0.1:5514`. To receive IPv4 devices on your network, set the bind address to `0.0.0.0` in Preferences and permit the selected port through your firewall. For IPv6, use an explicit address such as `::1` or `::`; IPv6 listeners accept IPv6 clients. Select TCP, UDP, both or Disabled (when using only additional listeners) on the configured port. Start/Stop controls the listener; socket and file changes apply at the next Start. Appearance, fonts, display limit, and keywords apply immediately.
 
-This receiver uses plain sockets without authentication or encryption. Use it on trusted networks; keep it behind a firewall or a protected tunnel for remote devices. UDP delivery is best effort and has no acknowledgement.
+Plain TCP, UDP, GELF and HTTP listeners have no authentication or encryption. Keep them on trusted networks behind a firewall or protected tunnel. Optional TLS/HTTPS listeners use TLS 1.2 or later and can require client certificates. UDP delivery is best effort and has no acknowledgement. Do not expose unauthenticated listeners directly to the internet.
 
 ## Linux desktop launcher
 
@@ -84,12 +84,12 @@ To add or refresh the launcher later, reopen setup with `python log_scope.py --i
 
 ## Device messages
 
-TCP messages are newline-delimited bytes in the selected encoding, UTF-8 by default. A final unterminated line is received when the client disconnects or the idle timeout expires. UDP uses one datagram per message. Python's pickled `logging.handlers.SocketHandler` format and octet-counted syslog framing are not supported.
+The primary TCP listener automatically detects newline-delimited text or RFC 6587 octet-counted Syslog by a positive byte count, a space and a leading `<PRI>` marker at the start of a connection. Use **Preferences > Additional listeners > Primary TCP framing** to force newline or octet-counted mode for ambiguous senders. A final unterminated newline-mode line is received when the client disconnects or the idle timeout expires; incomplete octet-counted or NUL-delimited frames are discarded with a warning. UDP uses one datagram per message. Python's pickled `logging.handlers.SocketHandler` format is not supported.
 
 Accepted message content:
 
 - Plain text, including common severity words such as `DEBUG`, `INFO`, `WARNING`, `ERROR`, and `CRITICAL`.
-- Syslog text beginning with a priority such as `<11>`; severity is extracted from the priority.
+- Syslog RFC 3164 and RFC 5424 text: priority, facility, hostname, application, process ID, origin timestamp, message ID and structured data (when present) are recognised. The original Syslog text is preserved in display and saved records. RFC 5424 time is available as DTS; RFC 3164 omits year and timezone, which LogScope does not invent. Nonstandard headers remain readable as text.
 - JSON objects with `message` or `msg`, and optional `level` or `severity`. Additional fields remain visible and are saved.
 
 Examples of message content:
@@ -112,6 +112,31 @@ with socket.create_connection(("127.0.0.1", 5514), timeout=5) as client:
 
 The display colors severity, timestamps, IP addresses, paths, numeric values, comma-separated literal keywords configured in Preferences, and sections surrounded by `^`. Text and markers stay selectable. Incoming HTML is displayed literally; terminal escape sequences and control characters are removed. Invalid encoded bytes are replaced. Duplicate device timestamps and severity prefixes are removed from the live display when recognized. File output follows the Log Format preferences below. Display history is bounded independently of files, so clearing the display does not remove saved logs.
 
+### Additional listeners and protocols
+
+In **File > Preferences > Additional listeners**, enter a nonzero port to enable any optional listener; zero (Disabled) is the default. All listeners share the primary bind address, client limit, message limit, file writer and view. Use distinct ports. Stop and Start to apply changes.
+
+| Listener | Suggested port | Supported framing/content |
+|---|---:|---|
+| Primary TCP/UDP | 5514 or 514 | Plain text, JSON, traditional/modern Syslog; newline or RFC 6587 byte-counted TCP |
+| Syslog TLS | 6514 | RFC 5425 octet-counted Syslog over TLS |
+| GELF TCP/UDP | 12201 | GELF 1.1 JSON, NUL-delimited TCP; UDP uncompressed, gzip/zlib and chunked (up to 128 chunks, 5 seconds) |
+| HTTP POST | 8080 | `POST /logs` plain UTF-8 or JSON object; `POST /gelf` GELF 1.1 |
+| HTTPS POST | 8443 | Same endpoints over TLS |
+
+TLS/HTTPS require a user-selected PEM certificate and matching **unencrypted** PEM private key; LogScope does not generate, store or request passwords for actual keys. If a client CA file is selected, both TLS listeners require a verified client certificate. Configure clients to verify the server certificate. The primary listener remains unencrypted; firewall it appropriately or choose Disabled in the Socket tab to use only the additional TLS listeners. Access to privileged ports such as 514 depends on OS policy; use an unprivileged port when supported by the sender rather than running the GUI as root.
+
+HTTP accepts one `POST` per connection with `Content-Length` (one event per request, no chunked transfer, batch arrays, persistent HTTP connections, or `Expect: 100-continue`). Valid requests return `202 Accepted` after processing/persistence; valid events rejected by the received severity threshold also return 202. Malformed or oversized requests return an error response. GELF requires `version`, `host`, and `short_message`; optional numeric `level`, `timestamp` and additional data are recognised. GELF compression is limited to UDP and the `/gelf` HTTP endpoint. Incomplete GELF sets expire; payload and decompressed-size limits apply. TLS handshakes and HTTP requests have a 15-second deadline. HTTP has no token/Basic authentication; use a trusted network or HTTPS with client certificates.
+
+Example (run locally with the matching listener enabled):
+
+```sh
+logger --server 127.0.0.1 --port 5514 --udp --rfc3164 --tag logscope-test "Syslog test"
+curl -X POST -H 'Content-Type: application/json' -d '{"level":"notice","message":"HTTP test"}' http://127.0.0.1:8080/logs
+```
+
+Other protocols (Windows Event Forwarding, OTLP, proprietary binary protocols, Python pickled SocketHandler) require a forwarding agent or a separate adapter. This is not a claim of compatibility with every logging system.
+
 ## Live views and pane controls
 
 The **All clients** tab combines incoming messages. Separate client tabs identify the transport, IP address and source port; TCP tabs also show **Connected** or **Disconnected**. Disconnecting or stopping reception preserves displayed messages. Close an individual client tab with its close button; further messages from that client can recreate it. **All clients** stays open.
@@ -130,7 +155,7 @@ Use **View > Toolbar** to show or hide the toolbar containing Start, Stop, Clear
 
 Focus a log pane to use keyboard navigation and selection. **Home** or **Ctrl+Up** jumps to its first visible line; **End** or **Ctrl+Down** jumps to its last. Arrow keys move the cursor, and **Shift+Arrow** extends the selection. **PgUp/PgDn** or **Alt+Up/Down** moves by a page. **Ctrl+X** and **Ctrl+C** both copy the selection while preserving the log text; macOS uses the corresponding **Command** shortcuts. See the bundled [keyboard shortcut reference](assets/help.html#keyboard-shortcuts).
 
-The status bar shows server state, connected TCP client count, received-message count and the colored application diagnostic level. This level controls internal diagnostics; it does not exclude received severities from the display or saved logs.
+The status bar shows server state, connected stream-client count, admitted-message count, colored application diagnostic level and `RX:` minimum received severity. Application diagnostics and received-event severity are independent.
 
 ## Search and filters
 
@@ -174,7 +199,13 @@ The output cannot overwrite either source file, including aliases to those files
 
 **Preferences > Log Files** selects **One combined file** or **One file per client IP**, the folder, combined file name, and rotation size/backup count. Existing files are appended. Rotation removes the oldest retained backup when the configured count is exceeded. Disabling rotation allows files to grow without a size limit.
 
-Per-client file names use a stable hash of the socket IP address. Connections from the same IP share a file, including devices behind the same NAT. A device cannot supply a file path. File logging applies to every severity regardless of the application diagnostic level.
+Per-client file names use a stable hash of the socket IP address. Connections from the same IP share a file, including devices behind the same NAT. A device cannot supply a file path. File logging is independent of the application diagnostic level and only records events at or above the received-event minimum severity.
+
+### Severity thresholds and audit events
+
+**Preferences > Log Files** provides two independent severity thresholds, both restricted to the eight standard Syslog levels: EMERGENCY (0), ALERT (1), CRITICAL (2), ERROR (3), WARNING (4), NOTICE (5), INFO (6), DEBUG (7). The application diagnostic level defaults to INFO; the received-event minimum defaults to DEBUG, preserving all received severities on existing configurations. WARN and FATAL input aliases are normalised to WARNING and CRITICAL. Selecting WARNING, for example, admits severity 0–4 and discards NOTICE, INFO and DEBUG before display and file writing. This is an ingestion threshold, not the per-pane display filter: excluded events cannot be recovered by clearing a filter later.
+
+Both thresholds apply when preferences are saved (a running receiver processes changes before subsequent socket events; other socket/file settings still require Stop and Start). A successful capture start records its initial levels and every actual change records the previous and new levels as a timestamped, local `NOTICE` audit event in **All clients**, regardless of either threshold or display filters. Audits are written to the combined received log or `server-events.log` in per-client mode, using the same rotation settings. Changes while stopped are also recorded using the current file settings. File logging explicitly disabled means no received/audit file writes; audit events still appear in All clients. Audit records are excluded from the client/message count and cannot be created by an incoming JSON audit flag. They remain visible when re-opening the audit log and applying display filters.
 
 **Preferences > Log Format** controls live socket text and saved received-log records, and shows a colored example as you toggle the options. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords:
 

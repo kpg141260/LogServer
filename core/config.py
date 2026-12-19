@@ -49,6 +49,29 @@ class SocketSettings:
     max_message_bytes: int = 65536
     encoding: str = "utf-8"
     keepalive: bool = True
+    tcp_framing: str = "auto"
+    syslog_tls_port: int = 0
+    gelf_port: int = 0
+    http_port: int = 0
+    https_port: int = 0
+    tls_certificate: str = ""
+    tls_key: str = ""
+    tls_client_ca: str = ""
+
+    def listeners(self) -> list[tuple[str, int]]:
+        """List configured listener kinds and ports; zero disables optional listeners."""
+        kinds = ("tcp", "udp") if self.protocol == "both" else () if self.protocol == "disabled" else (self.protocol,)
+        result = [(kind, self.port) for kind in kinds]
+        if self.gelf_port:
+            result.extend((("gelf_tcp", self.gelf_port), ("gelf_udp", self.gelf_port)))
+        result.extend((kind, port) for kind, port in (("tls", self.syslog_tls_port), ("http", self.http_port),
+                                                     ("https", self.https_port)) if port)
+        return result
+
+    def endpointSummary(self) -> str:
+        optional = (("TLS", self.syslog_tls_port), ("GELF", self.gelf_port), ("HTTP", self.http_port), ("HTTPS", self.https_port))
+        primary = f"{self.protocol.upper()} | {self.host}:{self.port}" if self.protocol != "disabled" else self.host
+        return primary + "".join(f" | {label}:{port}" for label, port in optional if port)
 
 
 @dataclass
@@ -61,6 +84,7 @@ class LoggingSettings:
     max_bytes: int = 10485760
     backup_count: int = 5
     level: str = "info"
+    received_level: str = "debug"
     use_origin_timestamp: bool = True
     use_local_timestamp: bool = False
     add_device_ip: bool = True
@@ -124,9 +148,24 @@ def validate(config: ApplicationConfig) -> None:
     except ValueError as exc:
         raise ValueError("Bind address must be an IPv4 or IPv6 address.") from exc
     
-    if config.socket.protocol not in ("tcp", "udp", "both"):
-        raise ValueError("Protocol must be tcp, udp or both.")
+    if config.socket.protocol not in ("tcp", "udp", "both", "disabled"):
+        raise ValueError("Protocol must be tcp, udp, both or disabled.")
     
+    if config.socket.tcp_framing not in ("auto", "newline", "octet-counted"):
+        raise ValueError("TCP framing must be auto, newline or octet-counted.")
+    optional = (config.socket.syslog_tls_port, config.socket.gelf_port, config.socket.http_port, config.socket.https_port)
+    if any(not 0 <= port <= 65535 for port in optional):
+        raise ValueError("Optional listener ports must be 0 (disabled) or 1-65535.")
+    ports = ([config.socket.port] if config.socket.protocol != "disabled" else []) + [port for port in optional if port]
+    if not ports:
+        raise ValueError("Enable at least one primary or additional listener.")
+    if len(ports) != len(set(ports)):
+        raise ValueError("Listener ports must be distinct.")
+    if (config.socket.syslog_tls_port or config.socket.https_port) and not (
+            config.socket.tls_certificate.strip() and config.socket.tls_key.strip()):
+        raise ValueError("TLS listeners require a PEM certificate and private key file.")
+    if any("\x00" in path for path in (config.socket.tls_certificate, config.socket.tls_key, config.socket.tls_client_ca)):
+        raise ValueError("TLS file paths must not contain null characters.")
     for key, low, high in (("port", 1, 65535), ("backlog", 1, 1024),
                            ("max_clients", 1, 256), ("receive_buffer", 1024, 1048576),
                            ("max_message_bytes", 256, 1048576)):
@@ -144,8 +183,10 @@ def validate(config: ApplicationConfig) -> None:
     if log.mode not in ("summary", "client"):
         raise ValueError("File mode must be summary or client.")
     
-    if log.level not in ("debug", "info", "warning", "error", "critical"):
+    if log.level.upper() not in SEVERITIES or log.level != log.level.lower():
         raise ValueError("Invalid application log level.")
+    if log.received_level.upper() not in SEVERITIES or log.received_level != log.received_level.lower():
+        raise ValueError("Invalid received-event minimum level.")
     
     if not 1024 <= log.max_bytes <= 1073741824 or not 1 <= log.backup_count <= 100:
         raise ValueError("Rotation requires 1024-1073741824 bytes and 1-100 backups.")

@@ -719,7 +719,7 @@ class LogControlsTest(unittest.TestCase):
         self.assertTrue(dialog.isVisible())
         self.assertFalse(dialog.isModal())
         text = dialog.browser.toPlainText()
-        for heading in ("LogScope help", "Search", "Filter messages", "Merge two log files"):
+        for heading in ("LogScope Help", "Searching Messages", "Filtering Messages", "Merge two log files"):
             self.assertIn(heading, text)
         window.search.setText("still usable")
         self.assertEqual(window.log.search_text, "still usable")

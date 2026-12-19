@@ -11,13 +11,13 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeyEvent, QKeySequence,
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QProgressBar, QWidget
 
 from core.config import GeneralSettings
-from core.messages import LEVEL, parseMessage
+from core.messages import LEVEL, LEVEL_EVENT_PREFIX, parseMessage
 from core.log_format import DEVICE_HEADER, FORMATTED_HEADER, TIMESTAMP
 from ui.appearance import COLORS, logColorSettings
 from ui.log_search import SearchWorker
 
 
-HEADER = re.compile(r"^\d{4}-\d\d-\d\dT\S+ \[?(?P<ip>[^\s\]]+)\]? \[?(?P<protocol>TCP|UDP|APP)\]? \[?(?P<severity>[A-Z]+)\]? (?:- )?")
+HEADER = re.compile(r"^\d{4}-\d\d-\d\dT\S+ \[?(?P<ip>[^\s\]]+)\]? \[?(?P<protocol>TCP|UDP|TLS|HTTPS|HTTP|APP)\]? \[?(?P<severity>[A-Z]+)\]? (?:- )?")
 DEVICE = re.compile(r"\|([^|\n]*)\|")
 IP_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)"
 PATH = (
@@ -44,6 +44,11 @@ def logFields(text, previous=None):
         fields.update({key: value or "" for key, value in header.groupdict().items() if key in fields})
         device = DEVICE.match(text, header.end())
         fields["device"] = device[1] if device else ""
+        if fields["protocol"] == "APP" and fields["ip"] == "server" and text[header.end():].startswith(LEVEL_EVENT_PREFIX):
+            fields["audit"] = True
+        if not device and text[header.end():].startswith("<"):
+            message = parseMessage(text[header.end():].encode("utf-8", errors="replace"), ("", 0), "", "utf-8")
+            fields["device"] = message.device
     elif text.startswith(("{", "<")):
         message = parseMessage(text.encode("utf-8", errors="replace"), ("", 0), "", "utf-8")
         fields.update(severity=message.level, device=message.device)
@@ -235,6 +240,8 @@ class LogView(QPlainTextEdit):
         if message is not None:
             fields = {"severity": message.level, "ip": message.client,
                       "protocol": message.transport.upper(), "device": message.device}
+            if message.audit:
+                fields["audit"] = True
         bar = self.verticalScrollBar()
         at_end = bar.value() >= bar.maximum() - 1
         old_value = bar.value()
@@ -284,6 +291,9 @@ class LogView(QPlainTextEdit):
     def _filterBlock(self, block):
         data = block.userData()
         fields = data.fields if data else {}
+        if fields.get("audit"):
+            block.setVisible(True)
+            return
         severity = self.filters["severity"]
         severities = (severity,) if isinstance(severity, str) else severity
         visible = severities is None or fields.get("severity") in severities
@@ -328,9 +338,10 @@ class LogView(QPlainTextEdit):
         block = self.document().firstBlock()
         while block.isValid():
             data = block.userData()
-            if data:
+            if data and not data.fields.get("audit"):
                 for key, value in data.fields.items():
-                    values[key].add(value)
+                    if key in values:
+                        values[key].add(value)
             block = block.next()
         return values
 

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from common.logger import truncateApplicationLog
 from core.config import COLOR_ROLES, ConfigManager
 from core.log_format import formatFileMessage
-from core.messages import LogMessage
+from core.messages import LogMessage, SEVERITIES
 from ui.appearance import logColorDefaults, themePalette
 from ui.log_view import LogView
 
@@ -33,6 +33,7 @@ class PreferencesDialog(QDialog):
         root.addWidget(self.tabs)
         self._appearance()
         self._socket()
+        self._ingestion()
         self._logging()
         self._logFormat()
         self._colors()
@@ -210,7 +211,7 @@ class PreferencesDialog(QDialog):
         form.addRow("&Bind address (IPv4 / IPv6)", self.host)
         self.port = self._spin(1, 65535, settings.port)
         form.addRow("&Port", self.port)
-        self.protocol = self._combo((("TCP", "tcp"), ("UDP", "udp"), ("TCP and UDP", "both")), settings.protocol)
+        self.protocol = self._combo((("TCP", "tcp"), ("UDP", "udp"), ("TCP and UDP", "both"), ("Disabled (additional listeners only)", "disabled")), settings.protocol)
         form.addRow("P&rotocol", self.protocol)
         self.encoding = self._combo([(value, value) for value in ("utf-8", "ascii", "latin-1")], settings.encoding)
         form.addRow("&Encoding", self.encoding)
@@ -230,9 +231,43 @@ class PreferencesDialog(QDialog):
         form.addRow("Maximum &message (bytes)", self.message_size)
         self.keepalive = self._check(settings.keepalive)
         form.addRow("TCP &keepalive", self.keepalive)
-        note = QLabel("127.0.0.1 accepts local clients; 0.0.0.0 accepts IPv4 devices on your network. TCP uses newline-delimited messages. UDP accepts one message per datagram.")
+        note = QLabel("127.0.0.1 accepts local clients; 0.0.0.0 accepts IPv4 devices on your network. TCP automatically recognises newline and octet-counted Syslog framing by default. UDP accepts one message per datagram.")
         note.setWordWrap(True)
         form.addRow(note)
+
+    def _ingestion(self):
+        settings = self.draft.socket
+        form = self._tab("Additional listeners", scrollable=True)
+        self.tcp_framing = self._combo((("Automatic (Syslog or newline)", "auto"), ("Newline only", "newline"),
+                                        ("Octet-counted only", "octet-counted")), settings.tcp_framing)
+        form.addRow("Primary TCP framing", self.tcp_framing)
+        for key, label, standard in (("syslog_tls_port", "Syslog TLS port", 6514), ("gelf_port", "GELF TCP/UDP port", 12201),
+                                     ("http_port", "HTTP POST port", 8080), ("https_port", "HTTPS POST port", 8443)):
+            field = self._spin(0, 65535, getattr(settings, key))
+            field.setSpecialValueText("Disabled")
+            field.setToolTip(f"0 disables this listener. Suggested port: {standard}.")
+            setattr(self, key, field)
+            form.addRow(label, field)
+        for key, label in (("tls_certificate", "TLS certificate (PEM)"), ("tls_key", "TLS private key (PEM)"),
+                           ("tls_client_ca", "Client CA (optional PEM)")):
+            field = QLineEdit(getattr(settings, key))
+            field.setAccessibleName(label)
+            setattr(self, key, field)
+            browse = QPushButton("Browse...")
+            browse.setAutoDefault(False)
+            browse.clicked.connect(lambda checked=False, target=field: self._browseTlsFile(target))
+            row = QHBoxLayout()
+            row.addWidget(field)
+            row.addWidget(browse)
+            form.addRow(label, row)
+        note = QLabel("Optional listeners share the primary bind address and message/client limits. HTTP POST accepts /logs (text or JSON) and /gelf. TLS requires a certificate and an unencrypted private key; an optional client CA requires trusted client certificates. Keep unauthenticated listeners on trusted networks only. Stop and Start to apply changes.")
+        note.setWordWrap(True)
+        form.addRow(note)
+
+    def _browseTlsFile(self, field):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose TLS file", field.text(), "PEM files (*.pem *.crt *.key);;All files (*)")
+        if path:
+            field.setText(path)
 
     def _logging(self):
         settings = self.draft.logging
@@ -257,15 +292,18 @@ class PreferencesDialog(QDialog):
         self.rotate = self._check(settings.rotate)
         form.addRow("&Rotate log files", self.rotate)
         form.addRow(QLabel("Rotation is based on Maximum file size and Backup count."))
-        self.log_level = self._combo([(value.upper(), value) for value in ("debug", "info", "warning", "error", "critical")], settings.level)
+        self.log_level = self._combo([(value, value.lower()) for value in SEVERITIES], settings.level)
+        self.received_level = self._combo([(value, value.lower()) for value in SEVERITIES], settings.received_level)
+        self.received_level.setToolTip("Only events at this severity or more severe are displayed or saved. Level audit events are always shown.")
         form.addRow("&Write received messages to log files", self.logging_enabled)
         form.addRow("&Application diagnostic level", self.log_level)
+        form.addRow("Minimum &received severity", self.received_level)
         self.truncate_log_button = QPushButton("Truncate application log")
         self.truncate_log_button.setAutoDefault(False)
         self.truncate_log_button.setToolTip("Immediately clears application.log. Received logs and rotated backups are kept.")
         self.truncate_log_button.clicked.connect(self._truncateApplicationLog)
         form.addRow(self.truncate_log_button)
-        note = QLabel("All received severities are saved to file.\nExisting files are appended.\nRotation retains the configured number of backups.\nDevices sharing an IP share a client log.")
+        note = QLabel("Only events meeting the minimum received severity are shown or saved. Level changes are audited regardless of severity.\nExisting files are appended.\nRotation retains the configured number of backups.\nDevices sharing an IP share a client log.")
         note.setWordWrap(True)
         form.addRow(note)
 
@@ -338,10 +376,16 @@ class PreferencesDialog(QDialog):
         socket.backlog, socket.max_clients = self.backlog.value(), self.clients.value()
         socket.idle_timeout, socket.receive_buffer = self.timeout.value(), self.buffer.value()
         socket.max_message_bytes, socket.keepalive = self.message_size.value(), self.keepalive.isChecked()
+        socket.tcp_framing = self.tcp_framing.currentData()
+        for key in ("syslog_tls_port", "gelf_port", "http_port", "https_port"):
+            setattr(socket, key, getattr(self, key).value())
+        for key in ("tls_certificate", "tls_key", "tls_client_ca"):
+            setattr(socket, key, getattr(self, key).text().strip())
         logging.enabled, logging.directory = self.logging_enabled.isChecked(), self.directory.text().strip()
         logging.mode, logging.summary_file = self.mode.currentData(), self.filename.text().strip()
         logging.rotate, logging.max_bytes = self.rotate.isChecked(), self.max_bytes.value()
         logging.backup_count, logging.level = self.backups.value(), self.log_level.currentData()
+        logging.received_level = self.received_level.currentData()
         if logging.directory:
             logging.directory = str(Path(logging.directory).expanduser().resolve())
         try:
