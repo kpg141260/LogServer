@@ -89,8 +89,14 @@ def _syslogMetadata(raw: str, priority: re.Match) -> dict:
             datetime(2000, month, int(stamp[4:6]), *(int(part) for part in stamp[7:].split(":")))
         except ValueError:
             return fields
-        tag = _TAG.match(match["body"])
-        fields.update(message_format="rfc3164", hostname=match["host"], origin_timestamp=stamp,
+        host = match["host"]
+        # Some devices put the program tag immediately after the timestamp.
+        tag = _TAG.fullmatch(host)
+        if tag:
+            host = ""
+        else:
+            tag = _TAG.match(match["body"])
+        fields.update(message_format="rfc3164", hostname=host, origin_timestamp=stamp,
                       application=tag["app"] if tag else "", process_id=(tag["pid"] or "") if tag else "")
     return {key: ("" if value == "-" else value) for key, value in fields.items()}
 

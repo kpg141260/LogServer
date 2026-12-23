@@ -24,20 +24,11 @@ class StreamFramer:
         """Yield complete frames before reporting any subsequent bad frame."""
         self.buffer.extend(payload)
         if self.mode == "auto" and self.buffer:
-            # Only auto-detect a numeric byte count followed by a Syslog PRI.
-            # Ordinary timestamp/number-prefixed text remains newline framed.
-            prefix = re.match(rb"[1-9][0-9]*", self.buffer)
-            if prefix:
-                end = prefix.end()
-                if end == len(self.buffer) and end <= 10:
-                    return
-                if end < len(self.buffer) and self.buffer[end] == 32 and end <= 10:
-                    if end + 1 == len(self.buffer):
-                        return
-                    if self.buffer[end + 1] == ord("<"):
-                        self.mode = "octet-counted"
-            if self.mode == "auto":
-                self.mode = "newline"
+            # A read can end anywhere in the byte count or the Syslog PRI.
+            if re.fullmatch(rb"[1-9][0-9]{0,9}(?: (?:<[0-9]{0,3})?)?", self.buffer):
+                return
+            prefix = re.match(rb"[1-9][0-9]{0,9} <([0-9]{1,3})>", self.buffer)
+            self.mode = "octet-counted" if prefix and int(prefix[1]) <= 191 else "newline"
         while self.buffer:
             if self.mode == "octet-counted":
                 if self.expected is None:
@@ -74,6 +65,8 @@ class StreamFramer:
 
     def finish(self) -> bytes:
         """Flush legacy unterminated text, never incomplete counted/GELF frames."""
+        if self.mode == "auto" and b"<" in self.buffer:
+            raise FrameError("Incomplete Syslog priority discarded.")
         if self.mode in ("octet-counted", "gelf") and (self.buffer or self.expected is not None):
             raise FrameError("Incomplete framed message discarded.")
         if len(self.buffer) > self.limit:

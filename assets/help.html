@@ -101,7 +101,7 @@ note {
 <li><strong>Window state</strong>: shows the <code>logscope.state</code> file location. It records setup completion and, when persistence is enabled, window geometry. This path is also read-only.</li>
 <li><strong>Received log folder</strong>: enter a folder or choose <strong>Browse...</strong> to select where received-message log files will be written. The folder is created on saving setup when file logging is enabled. File logging, combined or per-client files, and rotation are configured in <strong>Preferences &gt; Log Files</strong>.</li>
 <li><strong>Listen on</strong>: summarizes the current bind address, port and protocol. Change these through <strong>Socket and other preferences...</strong>, then select the <strong>Socket</strong> tab. See <a href="#socket-configuration">Preferences Socket Configuration</a> for each setting.</li>
-<li><strong>Socket and other preferences...</strong>: opens the full Preferences dialog, including appearance, startup behavior, socket settings, log files, colors and log format. Choose <strong>OK</strong> to save changes. The listener starts automatically when the main window opens unless <strong>Start listening on launch</strong> is disabled in <strong>Appearance and Startup</strong>.</li>
+<li><strong>Socket and other preferences...</strong> opens the full Preferences dialog, including appearance, startup behavior, socket settings, log files, colors and log format. Choose <strong>OK</strong> to save changes. New installations start with the listener stopped. Enable <strong>Start listening on launch</strong> in <strong>Appearance and Startup</strong> for automatic capture, or launch LogScope with <code>--auto_start</code> for the current run.</li>
 <li><strong>Create Applications menu launcher</strong>: available on Linux only and unchecked by default. Enable it to add LogScope to your Applications menu using its current installation location. Reopen setup to refresh the launcher after moving the application.</li>
 <li><strong>Save and Continue</strong>: validates and saves the settings, creates required folders, optionally installs the launcher, and continues to the main window. If saving fails, an error appears in this dialog; correct the problem and retry.</li>
 <li><strong>Cancel</strong>: closes setup without opening the main window. Changes already saved with <strong>OK</strong> in Preferences remain saved.</li>
@@ -131,7 +131,7 @@ note {
 <tr><td>Encrypted HTTP POST</td> <td>HTTPS</td> <td>8443</td></tr>
 </table>
 
-<ul><li>Primary TCP automatically detects newline-delimited messages or octet-counted Syslog;</li>
+<ul><li>Primary TCP detects octet-counted Syslog from a positive byte count, a space and a complete &lt;PRI&gt; marker with priority 0–191. Other lines use newline framing.</li>
     <li>UDP clients send one message per datagram.</li>
     <li>Plain text, JSON, RFC 3164 and RFC 5424 Syslog are supported.</li>
     <li>Optional GELF, TLS and HTTP/HTTPS listeners are configurable in Additional listeners.</li>
@@ -279,7 +279,7 @@ note {
 <table border="1" cellspacing="0" cellpadding="5" width="100%"><tr><th>Listener</th><th>Suggested port</th><th>Content</th></tr>
 <tr><td>Syslog TLS</td><td>6514</td><td>Octet-counted Syslog over TLS</td></tr><tr><td>GELF TCP/UDP</td><td>12201</td><td>GELF JSON; TCP NUL-delimited, UDP plain, gzip/zlib or chunked</td></tr><tr><td>HTTP POST</td><td>8080</td><td><code>/logs</code> plain UTF-8 or JSON, <code>/gelf</code> GELF</td></tr><tr><td>HTTPS POST</td><td>8443</td><td>Same endpoints over TLS</td></tr></table>
 <p>TLS/HTTPS require a selected PEM certificate and matching unencrypted PEM private key. A client CA is optional; selecting one requires verified client certificates. Disable the primary listener in the Socket tab to run TLS-only, or use a trusted network/protected tunnel for plain listeners. HTTP accepts one POST with Content-Length per connection and returns 202 for valid events; batch arrays, chunked transfer and token/Basic authentication are not supported. GELF payload limits also apply after decompression; incomplete UDP chunks expire after five seconds. Incomplete counted or NUL-delimited TCP messages are discarded rather than logged as valid records.</p>
-<p>RFC 3164 and RFC 5424 hostname, facility, timestamp, application and other available header fields are parsed without losing the original Syslog text. A complete RFC 5424 timestamp can be shown as DTS; RFC 3164 lacks a year/timezone and these are not guessed.</p>
+<p>LogScope reads RFC 3164 and RFC 5424 header fields and preserves the original Syslog text. When a router omits the hostname and sends a program tag such as <code>kernel:</code> after the timestamp, the device name stays blank. Filter by sender IP. A complete RFC 5424 timestamp can appear as DTS. RFC 3164 lacks a year and timezone. Enable <strong>Use local timestamp</strong> to record a reception time for log merging.</p>
 <h4>Application diagnostics</h4>
 <dl>
 <dt><strong>Application diagnostic level</strong></dt>

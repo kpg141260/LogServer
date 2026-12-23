@@ -93,6 +93,15 @@ class LogControlsTest(unittest.TestCase):
         view.appendMessage(message.line, message)
         return message
 
+    def test_standalone_log_view_released_on_gui_thread(self):
+        released = []
+        view = LogView()
+        view.destroyed.connect(lambda: released.append(threading.current_thread()))
+        view.appendMessage("INFO test")
+        view.close()
+        del view
+        self.assertEqual(released, [threading.main_thread()])
+
     def test_queued_socket_messages_match_files_in_all_client_views(self):
         payload = json.dumps({"level": "ERROR", "device": "sensor",
                               "message": "2026-10-29 05:35:29 ERROR first\nsecond"}).encode()

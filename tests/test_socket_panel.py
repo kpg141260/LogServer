@@ -1,3 +1,4 @@
+import logging
 import os
 import socket
 import tempfile
@@ -91,6 +92,52 @@ class SocketPanelTest(unittest.TestCase):
         self.assertIn("second client", stored)
         window.socket_tabs.tabCloseRequested.emit(0)
         self.assertEqual(window.socket_tabs.count(), 2)
+
+    def test_live_thresholds_with_combined_recording(self):
+        self._check_live_thresholds("summary")
+
+    def test_live_thresholds_with_per_client_recording(self):
+        self._check_live_thresholds("client")
+
+    def _check_live_thresholds(self, mode):
+        logger = logging.getLogger("LogScope")
+        self.addCleanup(logger.setLevel, logger.level)
+        settings = self.manager.config.logging
+        settings.mode = mode
+        folder = Path(settings.directory)
+        self.window.log.setFilters(keywords="no match")
+        self.start()
+        client, _, view = self.connect()
+        levels = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG")
+        audits = ["Capture started: application=INFO; received minimum=DEBUG"]
+        expected = []
+        for index, minimum in enumerate(levels):
+            draft = self.manager.createDraft()
+            app = levels[-1 - index]
+            audits.append(f"Levels changed: application {draft.logging.level.upper()} -> {app}; "
+                          f"received minimum {draft.logging.received_level.upper()} -> {minimum}")
+            draft.logging.level = app.lower()
+            draft.logging.received_level = minimum.lower()
+            self.manager.commit(draft)
+            pump_until(lambda: audits[-1] in visible_text(self.window.log))
+            self.assertEqual(logging.getLevelName(logger.level), app)
+            # EMERGENCY arrives last and is always admitted, marking the end of this batch.
+            batch = [f"<{i}>test-{index}-{i}" for i in reversed(range(len(levels)))]
+            client.sendall(("\n".join(batch) + "\n").encode())
+            pump_until(lambda: batch[-1] in view.toPlainText())
+            expected.extend(f"127.0.0.1 {levels[i]} - <{i}>test-{index}-{i}" for i in reversed(range(index + 1)))
+            self.assertEqual(view.toPlainText().splitlines(), expected)
+            self.assertEqual(self.window.received, len(expected))
+
+        audit_lines = visible_text(self.window.log).splitlines()
+        prefix = " server APP [NOTICE] - [LogScope level event] "
+        self.assertEqual([line.partition(prefix)[2] for line in audit_lines], audits)
+        if mode == "client":
+            self.assertEqual((folder / "server-events.log").read_text().splitlines(), audit_lines)
+            client_file, = folder.glob("client-*.log")
+            self.assertEqual(client_file.read_text().splitlines(), expected)
+        else:
+            self.assertEqual((folder / "devices.log").read_text(), self.window.log.toPlainText() + "\n")
 
     def test_each_client_keeps_independent_controls_and_receives_configuration_changes(self):
         window = self.window

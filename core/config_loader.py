@@ -16,6 +16,7 @@ VERSION = vi.version() if vi.project_info else "0.9.0.1"
 def load_config(argv=None) -> ApplicationSetup:
     parser = argparse.ArgumentParser(description="LogScope: cross-platform socket log receiver and viewer")
     parser.add_argument("-v", "--version", action="version", version=f"LogScope {VERSION}")
+    parser.add_argument("--auto_start", action="store_true", help="Start listening immediately")
     parser.add_argument("--install", action="store_true", help="Open initial configuration")
     parser.add_argument("--host", help="Bind IPv4 or IPv6 address")
     parser.add_argument("--port", type=int, help="Listening port")
@@ -26,7 +27,8 @@ def load_config(argv=None) -> ApplicationSetup:
         ensureStartup(paths, force=args.install)
         overrides = {key: value for key, value in vars(args).items()
                      if key in ("host", "port", "protocol") and value is not None}
-        manager = ConfigManager(paths.configPath(), overrides={"socket": overrides})
+        settings = {"auto_start": True} if args.auto_start else {}
+        manager = ConfigManager(paths.configPath(), overrides={"socket": overrides, "settings": settings})
         manager.validate(manager.config)
     except (OSError, ValueError, TypeError, RuntimeError) as exc:
         parser.error(str(exc))

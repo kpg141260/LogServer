@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,7 +34,7 @@ from core.startup import (
     startupPaths,
 )
 from ui.appearance import applyAppearance
-from ui.log_view import LogView
+from ui.log_view import LogView, logFields
 from ui.main_window import MainWindow
 from ui.startup_dialog import StartupDialog
 from ui.wrappers.preferences_wrapper import PreferencesDialog
@@ -253,6 +254,33 @@ class ProjectTest(unittest.TestCase):
                          f"{messages[1].received} 127.0.0.1 UDP [WARNING] pico temperature high")
         self.assertIn("\ufffd", messages[2].text)
 
+    def test_router_firewall_events_preserve_source_and_timestamps(self):
+        config = self.configured("both")
+        config.logging.use_local_timestamp = config.logging.add_device_protocol = True
+        server = self.start(config)
+        drop = "DROP IN=eth1 SRC=192.0.2.42 DST=224.0.0.1 PROTO=2"
+        path = Path(config.logging.directory) / "devices.log"
+        for transport in ("tcp", "udp"):
+            for host in ("router", ""):
+                with self.subTest(transport=transport, host=host):
+                    stamp = "Dec 22 12:34:56"
+                    line = f"<4>{stamp} {host + ' ' if host else ''}kernel: {drop}"
+                    kind = socket.SOCK_STREAM if transport == "tcp" else socket.SOCK_DGRAM
+                    with socket.socket(socket.AF_INET, kind) as client:
+                        client.settimeout(2)
+                        client.connect(server.addresses[transport])
+                        client.sendall(line.encode() + b"\n")
+                        message = self.event("message")
+                        self.assertEqual((message.client, message.port), client.getsockname())
+                    self.assertEqual((message.transport, message.level), (transport, "WARNING"))
+                    self.assertEqual((message.device, message.application), (host, "kernel"))
+                    self.assertEqual((message.origin_timestamp, message.raw), (stamp, line))
+                    self.assertIsNotNone(datetime.fromisoformat(message.received).utcoffset())
+                    saved = path.read_text(encoding="utf-8").splitlines()[-1]
+                    self.assertEqual(saved, f"{message.received} LTS 127.0.0.1 {transport.upper()} WARNING - {line}")
+                    self.assertEqual(logFields(saved), {"device": host, "ip": "127.0.0.1",
+                                                        "protocol": transport.upper(), "severity": "WARNING"})
+
     def test_both_transports_and_concurrent_clients(self):
         server = self.start(self.configured("both"))
         clients = [socket.create_connection(server.address[:2], timeout=2) for _ in range(3)]
@@ -348,6 +376,18 @@ class ProjectTest(unittest.TestCase):
             self.assertEqual(setup.config_manager.config.socket.protocol, "both")
             self.assertEqual(ConfigManager(paths.configPath()).config.socket.port, 6500)
 
+    def test_cli_auto_start_preserves_saved_settings(self):
+        self.assertFalse(self.manager.config.general.auto_start)
+        completeSetup(self.paths, self.manager)
+        with patch("core.config_loader.startupPaths", return_value=self.paths):
+            self.assertFalse(load_config([]).config_manager.config.general.auto_start)
+            self.assertTrue(load_config(["--auto_start"]).config_manager.config.general.auto_start)
+            self.assertFalse(ConfigManager(self.paths.configPath()).config.general.auto_start)
+            draft = self.manager.createDraft()
+            draft.general.auto_start = True
+            self.manager.commit(draft)
+            self.assertTrue(load_config([]).config_manager.config.general.auto_start)
+
     def test_received_file_cannot_overwrite_config(self):
         completeSetup(self.paths, self.manager)
         before = self.paths.configPath().read_bytes()
@@ -411,7 +451,11 @@ class ProjectTest(unittest.TestCase):
 
     def test_autostart_and_preferences_keep_running_listener_snapshot(self):
         self.manager.config = self.configured()
-        window = MainWindow(ApplicationSetup(self.manager, self.paths))
+        completeSetup(self.paths, self.manager)
+        with patch("core.config_loader.startupPaths", return_value=self.paths):
+            setup = load_config(["--auto_start"])
+        self.manager = setup.config_manager
+        window = MainWindow(setup)
         window.show()
         pump_until(lambda: window._server_state == "Listening")
         port = window.server.address[1]

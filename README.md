@@ -68,7 +68,7 @@ Requires Python 3.11 or newer and PySide6 6.12.0. The existing virtual environme
 
 For a new environment, install [requirements.txt](requirements.txt) using `python -m pip install -r requirements.txt`, then run `python log_scope.py`. On Windows, use the Python executable in your environment, for example `.venv\Scripts\python.exe log_scope.py`. Native Windows and macOS execution has not yet been verified.
 
-First launch opens setup before the main window. Choose the received-log folder and use **Socket and other preferences** to configure the listener. Configuration and state locations are shown in setup and are chosen through Qt's operating-system standard paths. Subsequent launches reuse saved preferences and, when enabled, window geometry. **File > Preferences...** controls appearance, fonts, display limits, startup behavior, listener settings and received-log files. The listener starts automatically by default; disable this in Preferences to start it manually. `python log_scope.py --install` reopens setup without deleting logs.
+First launch opens setup before the main window. Choose the received-log folder and use **Socket and other preferences** to configure the listener. Configuration and state locations are shown in setup and are chosen through Qt's operating-system standard paths. Subsequent launches reuse saved preferences and, when enabled, window geometry. **File > Preferences...** controls appearance, fonts, display limits, startup behavior, listener settings and received-log files. New installations start with the listener stopped. Choose **Capture > Start** to listen manually or enable **Start listening on launch** in Preferences. `python log_scope.py --install` reopens setup without deleting logs.
 
 New installations use LogScope configuration and data folders, with `logscope.toml` preferences and `logscope.state` window/setup state. Existing installations automatically reuse their previous settings and log locations when no LogScope configuration or state exists; files are not moved or rewritten by this compatibility lookup.
 
@@ -84,12 +84,12 @@ To add or refresh the launcher later, reopen setup with `python log_scope.py --i
 
 ## Device messages
 
-The primary TCP listener automatically detects newline-delimited text or RFC 6587 octet-counted Syslog by a positive byte count, a space and a leading `<PRI>` marker at the start of a connection. Use **Preferences > Additional listeners > Primary TCP framing** to force newline or octet-counted mode for ambiguous senders. A final unterminated newline-mode line is received when the client disconnects or the idle timeout expires; incomplete octet-counted or NUL-delimited frames are discarded with a warning. UDP uses one datagram per message. Python's pickled `logging.handlers.SocketHandler` format is not supported.
+The primary TCP listener selects RFC 6587 octet-counted Syslog when a connection starts with a positive byte count, a space and a complete `<PRI>` marker with priority 0–191. Other lines, including `10 <not-syslog>`, use newline framing. Use **Preferences > Additional listeners > Primary TCP framing** to force newline or octet-counted mode for ambiguous senders. A disconnect or idle timeout delivers a final unterminated line in newline mode. An incomplete priority after a byte count in automatic mode or an incomplete octet-counted or NUL-delimited frame produces a warning and is discarded. UDP uses one datagram per message. Python's pickled `logging.handlers.SocketHandler` format is not supported.
 
 Accepted message content:
 
 - Plain text, including common severity words such as `DEBUG`, `INFO`, `WARNING`, `ERROR`, and `CRITICAL`.
-- Syslog RFC 3164 and RFC 5424 text: priority, facility, hostname, application, process ID, origin timestamp, message ID and structured data (when present) are recognised. The original Syslog text is preserved in display and saved records. RFC 5424 time is available as DTS; RFC 3164 omits year and timezone, which LogScope does not invent. Nonstandard headers remain readable as text.
+- LogScope recognises priority, facility, hostname, application, process ID, origin timestamp, message ID and structured data in RFC 3164 and RFC 5424 text when present. The original Syslog text is preserved in display and saved records. If a router sends a program tag such as `kernel:` immediately after the timestamp, the device name stays blank. Filter by the sender IP in that case. RFC 5424 time is available as DTS. RFC 3164 omits year and timezone, so enable **Use local timestamp** to give these events a sortable reception time for log merging. Nonstandard headers remain readable as text.
 - JSON objects with `message` or `msg`, and optional `level` or `severity`. Additional fields remain visible and are saved.
 
 Examples of message content:
@@ -238,7 +238,9 @@ python log_scope.py --help
 python log_scope.py --version
 ```
 
-`--host`, `--port`, and `--protocol` override saved socket settings for the current run. Saving Preferences persists the settings shown in the dialog.
+`--auto_start` starts listening when the main window opens. Without this flag, LogScope uses the saved **Start listening on launch** preference, which defaults to off.
+
+`--host`, `--port`, and `--protocol` override saved socket settings. All command-line overrides apply to the current run. Saving Preferences persists the settings shown in the dialog.
 
 ## Help
 

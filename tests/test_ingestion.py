@@ -44,6 +44,14 @@ def config():
     return result
 
 
+def temporary_identity(folder, name):
+    cert, key = Path(folder) / f"{name}.pem", Path(folder) / f"{name}.key"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", f"/CN={name}", "-addext", f"subjectAltName=DNS:{name}",
+                    "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+    return str(cert), str(key)
+
+
 class FramingTests(unittest.TestCase):
     def test_octet_counting_split_at_every_byte_and_multiple_records(self):
         other = "<14>hello\n温度".encode()
@@ -61,6 +69,30 @@ class FramingTests(unittest.TestCase):
         self.assertEqual(framer.finish(), b"last")
         framer = StreamFramer("newline", 256)
         self.assertEqual(list(framer.feed(b"10 <not-syslog>\n")), [b"10 <not-syslog>"])
+
+    def test_auto_framing_requires_a_complete_syslog_priority(self):
+        for marker in (b"<not-syslog>", b"<>", b"<192>", b"<1234>", b"<12x>"):
+            line = b"10 " + marker + b" ordinary text"
+            wire = line + b"\nnext\n"
+            for split in range(len(wire) + 1):
+                with self.subTest(marker=marker, split=split):
+                    framer = StreamFramer("auto", 256)
+                    frames = list(framer.feed(wire[:split])) + list(framer.feed(wire[split:]))
+                    self.assertEqual(frames, [line, b"next"])
+                    self.assertEqual(framer.finish(), b"")
+
+    def test_auto_framing_waits_for_split_priority_and_discards_truncation(self):
+        for payload in (b"<0>one", b"<191>two"):
+            framer = StreamFramer("auto", 256)
+            frames = []
+            for byte in counted(payload):
+                frames.extend(framer.feed(bytes([byte])))
+            self.assertEqual(frames, [payload])
+        for prefix in (b"12 <", b"12 <1", b"12 <19", b"12 <191", b"12 <191>"):
+            framer = StreamFramer("auto", 256)
+            self.assertEqual(list(framer.feed(prefix)), [])
+            with self.assertRaises(FrameError):
+                framer.finish()
 
     def test_incomplete_counted_and_nul_frames_are_never_delivered(self):
         for mode, data in (("octet-counted", b"5 ab"), ("octet-counted", b"5 "), ("gelf", GELF)):
@@ -314,15 +346,12 @@ class PreferencesTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI unavailable for temporary test certificates")
     def test_tls_context_encrypted_round_trip_in_memory(self):
         with tempfile.TemporaryDirectory() as folder:
-            cert, key = Path(folder) / "cert.pem", Path(folder) / "key.pem"
-            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
-                            "-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(cert)],
-                           check=True, capture_output=True)
+            cert, key = temporary_identity(folder, "localhost")
             settings = config()
             settings.socket.syslog_tls_port = 6514
-            settings.socket.tls_certificate, settings.socket.tls_key = str(cert), str(key)
+            settings.socket.tls_certificate, settings.socket.tls_key = cert, key
             server_context = LogScope(settings)._tlsContext()
-            client_context = ssl.create_default_context(cafile=str(cert))
+            client_context = ssl.create_default_context(cafile=cert)
             s_in, s_out, c_in, c_out = (ssl.MemoryBIO() for _ in range(4))
             server = server_context.wrap_bio(s_in, s_out, server_side=True)
             client = client_context.wrap_bio(c_in, c_out, server_hostname="localhost")
@@ -390,11 +419,15 @@ class LoopbackTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI unavailable for temporary test certificates")
     def test_tls_and_https_only_live_listeners(self):
+        self._check_tls_listeners(require_client=False)
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI unavailable for temporary test certificates")
+    def test_tls_and_https_require_trusted_client_when_ca_configured(self):
+        self._check_tls_listeners(require_client=True)
+
+    def _check_tls_listeners(self, require_client):
         with tempfile.TemporaryDirectory() as folder:
-            cert, key = Path(folder) / "cert.pem", Path(folder) / "key.pem"
-            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
-                            "-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(cert)],
-                           check=True, capture_output=True)
+            cert, key = temporary_identity(folder, "localhost")
             settings = config()
             settings.socket.protocol = "disabled"
             with socket.socket() as first, socket.socket() as second:
@@ -402,14 +435,28 @@ class LoopbackTests(unittest.TestCase):
                 second.bind(("127.0.0.1", 0))
                 settings.socket.syslog_tls_port = first.getsockname()[1]
                 settings.socket.https_port = second.getsockname()[1]
-            settings.socket.tls_certificate, settings.socket.tls_key = str(cert), str(key)
+            settings.socket.tls_certificate, settings.socket.tls_key = cert, key
+            context = ssl.create_default_context(cafile=cert)
+            if require_client:
+                trusted = temporary_identity(folder, "trusted")
+                settings.socket.tls_client_ca = trusted[0]
+                context.load_cert_chain(*trusted)
             server = LogScope(settings)
-            context = ssl.create_default_context(cafile=str(cert))
             server.start()
             try:
                 kind, value = server.events.get(timeout=3)
                 self.assertEqual(kind, "started", value)
                 self.assertEqual(set(server.addresses), {"tls", "https"})
+                self.assertEqual({address[0] for address in server.addresses.values()}, {"127.0.0.1"})
+                if require_client:
+                    untrusted = temporary_identity(folder, "untrusted")
+                    for identity in (None, untrusted):
+                        rejected = ssl.create_default_context(cafile=cert)
+                        if identity:
+                            rejected.load_cert_chain(*identity)
+                        for transport in ("tls", "https"):
+                            with self.subTest(transport=transport, certificate=bool(identity)):
+                                self._check_rejected_client(server, transport, rejected)
                 with socket.create_connection(server.addresses["tls"], timeout=3) as raw:
                     with context.wrap_socket(raw, server_hostname="localhost") as client:
                         client.sendall(counted(SYSLOG))
@@ -434,6 +481,24 @@ class LoopbackTests(unittest.TestCase):
                 server.stop()
                 server.thread.join(3)
                 self.assertFalse(server.thread.is_alive())
+
+    def _check_rejected_client(self, server, transport, context):
+        with socket.create_connection(server.addresses[transport], timeout=3) as raw:
+            with self.assertRaises((ssl.SSLError, ConnectionError)):
+                with context.wrap_socket(raw, server_hostname="localhost") as client:
+                    # TLS 1.3 can deliver the rejection on the first read.
+                    client.sendall(counted(SYSLOG) if transport == "tls" else post(SYSLOG))
+                    client.recv(1)
+        warnings = []
+        while True:
+            kind, value = server.events.get(timeout=3)
+            self.assertNotIn(kind, ("message", "error", "stopped"), value)
+            if kind == "warning":
+                warnings.append(value)
+            if kind == "disconnected":
+                break
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("TLS handshake failed", warnings[0])
 
 
 if __name__ == "__main__":

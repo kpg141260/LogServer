@@ -3,6 +3,7 @@ __VERSION__ = "0.9.0.34"
 """NetworkMonitor-style severity coloring with keyword and section highlights."""
 import re
 import time
+import weakref
 from bisect import bisect_left
 from itertools import chain
 
@@ -65,7 +66,8 @@ def logFields(text, previous=None):
 class LogHighlighter(QSyntaxHighlighter):
     def __init__(self, document, view):
         super().__init__(document)
-        self.view = view
+        # A reference cycle can leave Qt widget destruction to a worker's GC run.
+        self.view = weakref.proxy(view)
         self.keywords = None
         self.search = None
 

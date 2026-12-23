@@ -29,7 +29,7 @@ class GeneralSettings:
     log_font: str = ""
     interface_font: str = ""
     persist: bool = True
-    auto_start: bool = True
+    auto_start: bool = False
     max_display_lines: int = 10000
     wrap_text: bool = True
     keywords: str = "error,critical,warning,failed,success"
