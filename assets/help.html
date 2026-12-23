@@ -51,7 +51,7 @@ ul {
     margin-bottom: 24px; 
 }
 code {
-    font-size: 12px
+    font-size: 14px
 }
 note {
     margin-top: 8px;
@@ -113,6 +113,31 @@ note {
 </td></tr></table>
 
 <h2 id="start-and-stop-receiving"><a name="start-and-stop-receiving"></a>Capturing Log Events</h2>
+<p>LogScope supports various log-formats:</p>
+<table id="table-protocols" border="1" cellspacing="0" cellpadding="6" width="60%">
+<tr>
+<th>Protocol</th>
+<th>Transport</th>
+<th>Suggested port</th>
+</tr>
+<tr><td>Custom messages</td> <td>TCP/UDP</td> <td>5514</td></tr>
+<tr><td>JSON</td> <td>TCP/UDP</td> <td>Configurable</td></tr>
+<tr><td>RFC 3164 Syslog</td> <td>TCP/UDP</td> <td>514</td></tr>
+<tr><td>RFC 5424 Syslog</td> <td>TCP/UDP</td> <td>514</td></tr>
+<tr><td>RFC 6587 octet-counted framing</td> <td>TCP</td> <td>Configurable</td></tr>
+<tr><td>Encrypted Syslog</td> <td>TLS</td> <td>6514</td></tr>
+<tr><td>GELF 1.1</td> <td>TCP/UDP</td> <td>12201</td></tr>
+<tr><td>HTTP POST</td> <td>HTTP</td> <td>8080</td></tr>
+<tr><td>Encrypted HTTP POST</td> <td>HTTPS</td> <td>8443</td></tr>
+</table>
+
+<ul><li>Primary TCP automatically detects newline-delimited messages or octet-counted Syslog;</li>
+    <li>UDP clients send one message per datagram.</li>
+    <li>Plain text, JSON, RFC 3164 and RFC 5424 Syslog are supported.</li>
+    <li>Optional GELF, TLS and HTTP/HTTPS listeners are configurable in Additional listeners.</li>
+    <li>In JSON, use <code>message</code> or <code>msg</code> for the message, and optionally <code>level</code> or <code>severity</code> for its severity.</li></ul> 
+<p>Socket and file-logging preferences take effect the next time you start the server, except both severity levels, which apply on saving Preferences. Appearance and display preferences apply immediately.</p>
+
 <ul>
 <li>Open <strong>File &gt; Preferences...</strong> and select the listener address, port and protocol on the <strong>Socket</strong> tab. See <a href="#socket-configuration">Preferences Socket Configuration</a>.</li>
 <li>In the main menu select <strong>Capture > Start</strong>. The endpoint above the logs shows the listening address.</li>
@@ -123,8 +148,6 @@ note {
 </ul>
 <note><code>The Start option is only available if Capturing is currently stopped and vice versa, the Stop option is only available if Capturing is currently running.</code></note>
 <p>The default address, <code>127.0.0.1</code>, accepts clients on the same computer. Use <code>0.0.0.0</code> to accept IPv4 devices on your network, and allow the chosen port through your firewall. Use the plain listeners on a trusted network; they have no authentication or encryption. Optional TLS/HTTPS listeners can encrypt connections and require client certificates.</p>
-<p>Primary TCP automatically detects newline-delimited messages or octet-counted Syslog; UDP clients send one message per datagram. Plain text, JSON, RFC 3164 and RFC 5424 Syslog are supported. Optional GELF, TLS and HTTP/HTTPS listeners are configurable in Additional listeners. In JSON, use <code>message</code> or <code>msg</code> for the message, and optionally <code>level</code> or <code>severity</code> for its severity.</p>
-<p>Socket and file-logging preferences take effect the next time you start the server, except both severity levels, which apply on saving Preferences. Appearance and display preferences apply immediately.</p>
 
 <h2 id="socket-and-file-panels"><a name="socket-and-file-panels"></a>Socket and File Panels</h2>
 <p>The <strong>All clients</strong> tab shows received messages together. Each client also has a separate tab. TCP tab labels show whether the client is connected. Disconnecting a client or stopping the server preserves its displayed messages.</p>
@@ -140,7 +163,7 @@ note {
 </td></tr></table>
 <h2 id="keyboard-shortcuts"><a name="keyboard-shortcuts"></a>Keyboard shortcuts</h2>
 <p>Click a socket, client or file log pane to focus it. Keyboard movement and selection apply to that pane, including either merge preview. Log text remains read-only.</p>
-<table id="table-keys" border="1" cellspacing="0" cellpadding="6" width="100%">
+<table id="table-keys" border="1" cellspacing="0" cellpadding="6" width="80%">
 <tr><th>Shortcut</th><th>Action</th></tr>
 <tr><td>Home or Ctrl+Up</td><td>Move to the start of the first visible line.</td></tr>
 <tr><td>End or Ctrl+Down</td><td>Move to the end of the last visible line.</td></tr>
