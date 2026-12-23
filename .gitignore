@@ -10,6 +10,7 @@ __pycache__/
 # Documentation
 changelog.md
 to-do-list.md
+logscope-todo.md
 
 # Distribution / packaging
 .Python
