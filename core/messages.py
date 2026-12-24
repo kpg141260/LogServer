@@ -11,13 +11,20 @@ from datetime import datetime, timezone
 
 
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
-LEVEL = re.compile(r"\b(CRITICAL|FATAL|ERROR|WARNING|WARN|INFO|DEBUG|NOTICE|ALERT|EMERGENCY)\b", re.IGNORECASE)
+SEVERITIES = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG")
+_ALIASES = {"EMERG": "EMERGENCY", "CRIT": "CRITICAL", "FATAL": "CRITICAL",
+            "ERR": "ERROR", "WARN": "WARNING", "INFORMATIONAL": "INFO"}
+LEVEL = re.compile(r"\b((?a:" + "|".join((*SEVERITIES, *_ALIASES)) + r"))\b", re.IGNORECASE)
 PRIORITY = re.compile(r"^<([0-9]{1,3})>")
 _RFC3164 = re.compile(r"^(?P<stamp>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ 0-9][0-9] [0-9]{2}:[0-9]{2}:[0-9]{2}) (?P<host>[^ ]+) (?P<body>.*)$", re.DOTALL)
 _RFC5424 = re.compile(r"^1 (?P<stamp>[^ ]+) (?P<host>[^ ]+) (?P<app>[^ ]+) (?P<pid>[^ ]+) (?P<msgid>[^ ]+) (?P<body>.*)$", re.DOTALL)
 _TAG = re.compile(r"^(?P<app>[^ :\[\]]+)(?:\[(?P<pid>[^\]]+)\])?:[ ]?")
 _SD_ELEMENT = re.compile(r'\[[^ =\]"\x00-\x20]+(?: [^ =\]"\x00-\x20]+="(?:[^"\\\]]|\\["\\\]])*")*\]')
-SEVERITIES = ("EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG")
+
+
+def normalizeSeverity(label: str) -> str:
+    level = label.upper()
+    return _ALIASES.get(level, level)
 
 
 def plainText(text: str) -> str:
@@ -136,10 +143,8 @@ def parseMessage(payload: bytes, peer: tuple, transport: str, encoding: str, *, 
         level = SEVERITIES[int(priority[1]) % 8]
         metadata = _syslogMetadata(raw, priority)
         device = metadata.get("hostname", "")
-    else:
-        match = LEVEL.search(raw)
-        if match:
-            level = match[1].upper()
+    elif match := LEVEL.search(raw):
+        level = match[1]
     if raw.startswith("{") or require_gelf or require_json:
         try:
             obj = json.loads(decoded if require_gelf or require_json else raw)
@@ -158,14 +163,21 @@ def parseMessage(payload: bytes, peer: tuple, transport: str, encoding: str, *, 
                     raise
         elif isinstance(obj, dict):
             metadata = {"message_format": "json"}
-            candidate = obj.get("level", obj.get("severity", level))
+            candidate = obj.get("level", obj.get("severity"))
             
             device = obj.get("dvc", obj.get("device", ""))
             device = " ".join(plainText(device).splitlines()).replace("\t", " ") if isinstance(device, str) else ""
             
-            if isinstance(candidate, str) and LEVEL.fullmatch(candidate):
-                level = candidate.upper()
             message = obj.get("message", obj.get("msg"))
+            if isinstance(candidate, str) and re.fullmatch("[0-7]", candidate):
+                candidate = int(candidate)
+            if type(candidate) is int and 0 <= candidate < len(SEVERITIES):
+                level = SEVERITIES[candidate]
+            elif isinstance(candidate, str) and LEVEL.fullmatch(candidate):
+                level = candidate
+            else:
+                match = LEVEL.search(message) if isinstance(message, str) else None
+                level = match[1] if match else "INFO"
             
             if isinstance(message, str):
                 text = plainText(message)
@@ -173,7 +185,7 @@ def parseMessage(payload: bytes, peer: tuple, transport: str, encoding: str, *, 
                 if extra:
                     text += " " + plainText(json.dumps(extra, ensure_ascii=False))
     
-    level = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(level, level)
+    level = normalizeSeverity(level)
     
     return LogMessage(datetime.now().astimezone().isoformat(timespec="milliseconds"), peer[0], peer[1], transport, level, device, text, raw, **metadata)
 

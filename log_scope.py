@@ -27,7 +27,7 @@ def main(argv=None):
     setup = load_config(argv)
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from common.logger import ErrorLogger
+    from common.logger import DIAGNOSTIC_LEVELS, ErrorLogger
     from ui.main_window import MainWindow
     app = QApplication([sys.argv[0]])
     app.setDesktopFileName("LogScope")
@@ -35,11 +35,14 @@ def main(argv=None):
     try:
         diagnostic = ErrorLogger(setup.config_manager.config, setup.paths.data_dir)
     except OSError as exc:
+        if sys.stderr is not None:
+            sys.stderr.write(f"EMERGENCY: Cannot open application log: {exc}\n")
         QMessageBox.critical(None, "Cannot open application log", str(exc))
         return 1
 
     def unhandled(kind, value, traceback):
-        diagnostic.logger.critical("Unexpected application failure", exc_info=(kind, value, traceback))
+        diagnostic.logger.log(DIAGNOSTIC_LEVELS["emergency"], "Unexpected application failure",
+                              exc_info=(kind, value, traceback))
         sys.__excepthook__(kind, value, traceback)
         QMessageBox.critical(None, "Unexpected application failure", "See application.log for the traceback.")
         app.exit(1)
@@ -47,9 +50,13 @@ def main(argv=None):
     previous_hook = sys.excepthook
     sys.excepthook = unhandled
     try:
+        diagnostic.logger.debug("Startup paths: %s", setup.paths)
         window = MainWindow(setup)
         window.show()
         return app.exec()
+    except Exception as exc:
+        unhandled(type(exc), exc, exc.__traceback__)
+        return 1
     finally:
         sys.excepthook = previous_hook
         diagnostic.shutdown()

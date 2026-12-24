@@ -27,7 +27,7 @@ class HelpDialog(QDialog):
         try:
             text = self.path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
-            logging.getLogger("LogScope").warning("Cannot read help file %s: %s", self.path, exc)
+            logging.getLogger("LogScope").error("Cannot read help file %s: %s", self.path, exc)
             self.browser.setPlainText(f"Cannot read the help file.\n{self.path}\n\n{exc}")
             return
         self.browser.document().setBaseUrl(QUrl.fromLocalFile(str(self.path.resolve())))

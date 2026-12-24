@@ -27,6 +27,10 @@ def setDiagnosticLevel(logger: logging.Logger, level: str) -> None:
     logger.setLevel(DIAGNOSTIC_LEVELS[level])
 
 
+class RecordingError(OSError):
+    """A received event or audit record could not be saved."""
+
+
 class CheckedFileHandler(logging.FileHandler):
     def handleError(self, record):
         raise OSError("Cannot write received log message; check the log folder and available disk space.")
@@ -75,8 +79,12 @@ class MessageFileWriter:
             # File identity follows the socket IP, never a device-provided name.
             identity = hashlib.sha256(message.client.encode("utf-8")).hexdigest()[:12]
             filename = f"client-{identity}.log"
-        record = logging.LogRecord("devices", logging.INFO, "", 0, formatFileMessage(message, self.settings), (), None)
-        self._handler(filename).emit(record)
+        record = logging.LogRecord("devices", DIAGNOSTIC_LEVELS[message.level.lower()], "", 0,
+                                   formatFileMessage(message, self.settings), (), None)
+        try:
+            self._handler(filename).emit(record)
+        except OSError as exc:
+            raise RecordingError(str(exc)) from exc
 
     def close(self) -> None:
         failure = None
@@ -92,7 +100,8 @@ class MessageFileWriter:
 
 class DiagnosticHandler(RotatingFileHandler):
     def handleError(self, record):
-        sys.stderr.write("Cannot write application.log; check permissions and available disk space.\n")
+        if sys.stderr is not None:
+            sys.stderr.write("ALERT: Cannot write application.log; check permissions and available disk space.\n")
 
 
 def truncateApplicationLog() -> None:

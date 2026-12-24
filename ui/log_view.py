@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeyEvent, QKeySequence,
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QProgressBar, QWidget
 
 from core.config import GeneralSettings
-from core.messages import LEVEL, LEVEL_EVENT_PREFIX, parseMessage
+from core.messages import LEVEL, LEVEL_EVENT_PREFIX, SEVERITIES, normalizeSeverity, parseMessage
 from core.log_format import DEVICE_HEADER, FORMATTED_HEADER, TIMESTAMP
 from ui.appearance import COLORS, logColorSettings
 from ui.log_search import SearchWorker
@@ -35,7 +35,7 @@ TOKENS = re.compile(
     r"|(?P<number>(?<![\w.])[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w.]))")
 SECTION = re.compile(r"\^[^^\n]+\^")
 FILE_HEADER = re.compile(
-    rf"^(?:{TIMESTAMP}[ \t]+)?(?:\[[ \t]*)?(?P<severity>{LEVEL.pattern})[ \t]*\]?(?:[ \t]+|[-:][ \t]*|$)", re.IGNORECASE)
+    rf"^(?:{TIMESTAMP}[ \t]+(?:-[ \t]+)?)?(?:\[[ \t]*)?(?P<severity>{LEVEL.pattern})[ \t]*\]?(?:[ \t]+|[-:][ \t]*|$)", re.IGNORECASE)
 
 
 def logFields(text, previous=None):
@@ -43,6 +43,7 @@ def logFields(text, previous=None):
     header = FORMATTED_HEADER.match(text) or HEADER.match(text)
     if header:
         fields.update({key: value or "" for key, value in header.groupdict().items() if key in fields})
+        fields["severity"] = normalizeSeverity(fields["severity"])
         device = DEVICE.match(text, header.end())
         fields["device"] = device[1] if device else ""
         if fields["protocol"] == "APP" and fields["ip"] == "server" and text[header.end():].startswith(LEVEL_EVENT_PREFIX):
@@ -56,8 +57,7 @@ def logFields(text, previous=None):
     else:
         header = FILE_HEADER.match(text)
         if header:
-            level = header["severity"].upper()
-            fields["severity"] = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(level, level)
+            fields["severity"] = normalizeSeverity(header["severity"])
         elif previous is not None:
             return previous
     return fields
@@ -95,16 +95,15 @@ class LogHighlighter(QSyntaxHighlighter):
         dark = QApplication.palette().base().color().lightness() < 128
         colors = COLORS["dark" if dark else "light"]
         header = FORMATTED_HEADER.match(text) or HEADER.match(text) or FILE_HEADER.match(text)
-        levels = ("DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY")
         data = self.currentBlock().userData()
         level = header["severity"] if header else data.fields["severity"] if data else ""
-        level = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(level.upper(), level.upper())
-        state = levels.index(level) if level in levels else self.previousBlockState()
+        level = normalizeSeverity(level)
+        state = SEVERITIES.index(level) if level in SEVERITIES else self.previousBlockState()
         self.setCurrentBlockState(state)
         style = QTextCharFormat()
         style.setForeground(QColor(self.view._colors[f"{self.view._color_pane}_foreground"]))
         if state >= 0:
-            style = self._style(levels[state].lower(), style)
+            style = self._style(SEVERITIES[state].lower(), style)
         apply(0, len(text), style)
 
         for match in TOKENS.finditer(text):

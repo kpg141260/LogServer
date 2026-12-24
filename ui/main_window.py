@@ -11,7 +11,7 @@ from PySide6.QtCore import QEvent, QSignalBlocker, QTimer, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QSplitter, QStyle, QTabBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget
 
-from common.logger import MessageFileWriter, setDiagnosticLevel
+from common.logger import DIAGNOSTIC_LEVELS, MessageFileWriter, setDiagnosticLevel
 from common.vt import VersionInfo
 from core.app_state_manager import AppStateManager
 from core.config_loader import VERSION
@@ -48,7 +48,7 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self.manager = setup.config_manager
         self.application_log_path = setup.paths.data_dir / "application.log"
-        self.state = AppStateManager(str(setup.paths.state_file))
+        self.state = AppStateManager(str(setup.paths.state_file), logger=logging.getLogger("LogScope"))
         self.server = None
         self.file_loader = None
         self.merge_worker = None
@@ -560,13 +560,13 @@ class MainWindow(QMainWindow):
                 writer = MessageFileWriter(settings)
                 writer.write(event)
         except (OSError, ValueError) as exc:
-            self._notice("ERROR", f"Cannot write level event: {exc}")
+            self._notice("ALERT", f"Cannot write level event: {exc}")
         finally:
             if writer is not None:
                 try:
                     writer.close()
                 except OSError as exc:
-                    self._notice("ERROR", f"Cannot close level event log: {exc}")
+                    self._notice("ALERT", f"Cannot close level event log: {exc}")
         self.log.appendMessage(formatFileMessage(event, settings), event)
 
     def openPreferences(self):
@@ -771,7 +771,7 @@ class MainWindow(QMainWindow):
     def _mergeFailed(self, error):
         if self._closing or self._file_load_cancelled:
             return
-        logging.getLogger("LogScope").warning("Cannot merge log files: %s", error)
+        logging.getLogger("LogScope").error("Cannot merge log files: %s", error)
         self.merge_status.setText(f"Cannot merge log files: {error}")
         self.merge_status.show()
         if self.file_pane.isHidden():
@@ -796,7 +796,7 @@ class MainWindow(QMainWindow):
         if self._closing or self._file_load_cancelled:
             return
         path = self.file_loader.path
-        logging.getLogger("LogScope").warning("Cannot load log file %s: %s", path, error)
+        logging.getLogger("LogScope").error("Cannot load log file %s: %s", path, error)
         self.file_status.setText(f"Cannot load {path}: {error}")
         self.file_status.show()
         if self.file_pane.isHidden():
@@ -826,7 +826,7 @@ class MainWindow(QMainWindow):
             self.server.start()
         except (OSError, ValueError, RuntimeError) as exc:
             self.server = None
-            self._notice("ERROR", str(exc))
+            self._notice("CRITICAL", str(exc))
             return
         self.start_action.setEnabled(False)
         self.stop_action.setEnabled(True)
@@ -840,12 +840,15 @@ class MainWindow(QMainWindow):
             self._status("Stopping")
 
     def _notice(self, level, text):
-        logger = logging.getLogger("LogScope")
-        logger.log(logging.WARNING if level == "WARNING" else logging.ERROR, "%s", text)
+        logging.getLogger("LogScope").log(DIAGNOSTIC_LEVELS[level.lower()], "%s", text)
+        self._displayNotice(level, text)
+
+    def _displayNotice(self, level, text):
         stamp = datetime.now().astimezone().isoformat(timespec="milliseconds")
         self.log.appendMessage(f"{stamp} server APP [{level}] - {text}")
-        self.error.setText(text)
-        self.error.show()
+        if DIAGNOSTIC_LEVELS[level.lower()] >= logging.WARNING:
+            self.error.setText(text)
+            self.error.show()
 
     def _drain(self):
         server = self.server
@@ -872,8 +875,8 @@ class MainWindow(QMainWindow):
                 settings = server.config.socket
                 self.endpoint.setText(f"Listening: {settings.endpointSummary()}")
                 self._server_state = "Listening"
-            elif kind in ("warning", "error"):
-                self._notice(kind.upper(), value)
+            elif kind in DIAGNOSTIC_LEVELS:
+                self._displayNotice(kind.upper(), value)
         if server.events.empty():
             while True:
                 try:
@@ -887,7 +890,7 @@ class MainWindow(QMainWindow):
             for key in tuple(self.connected_clients):
                 self._clientConnectionChanged((key[1], key[2], key[0]), False)
             if server.failure and self.error.text() != server.failure:
-                self._notice("ERROR", server.failure)
+                self._displayNotice(server.failure_level.upper(), server.failure)
             self.server = None
             for event, settings in self._pending_level_events:
                 self._writeLevelEvent(event, settings)
@@ -899,8 +902,7 @@ class MainWindow(QMainWindow):
             if self._closing:
                 self.close()
         elif self._stop_time is not None and time.monotonic() - self._stop_time > 5:
-            self.error.setText("Waiting for log writes to finish. Check whether the log storage is available.")
-            self.error.show()
+            self._notice("WARNING", "Waiting for log writes to finish. Check whether the log storage is available.")
             self._stop_time = None
 
     def closeEvent(self, event):

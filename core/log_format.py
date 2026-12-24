@@ -4,7 +4,7 @@ __VERSION__ = "0.9.0.10"
 import re
 from datetime import datetime
 
-from core.messages import LEVEL, LogMessage
+from core.messages import LEVEL, LogMessage, normalizeSeverity
 
 
 TIMESTAMP = r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
@@ -44,8 +44,7 @@ def formatFileMessage(message: LogMessage, settings) -> str:
                        lambda value: f"{value[1]}.000{value[2] or 'Z'}", stamp)
     match = ORIGIN_SEVERITY.match(text) if message.message_format not in ("rfc5424", "rfc3164", "syslog", "gelf") else None
     if match:
-        declared = (match["bracket"] or match["bare"]).upper()
-        declared = {"WARN": "WARNING", "FATAL": "CRITICAL"}.get(declared, declared)
+        declared = normalizeSeverity(match["bracket"] or match["bare"])
         if message.message_format != "json" or declared == level:
             level = declared
             text = text[match.end():]

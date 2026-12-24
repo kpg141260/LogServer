@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from common.logger import MessageFileWriter
+from common.logger import DIAGNOSTIC_LEVELS, MessageFileWriter, RecordingError
 from core.config import ApplicationConfig, validate
 from core.ingestion import FrameError, GelfDatagrams, HttpError, HttpPost, StreamFramer, decodeGelf, httpResponse
 from core.messages import SEVERITIES, levelEvent, parseMessage, passesSeverity
@@ -54,12 +54,14 @@ class LogScope:
         self.address = None
         self.addresses = {}
         self.failure = ""
+        self.failure_level = ""
 
     def start(self):
         if self.thread is not None and self.thread.is_alive():
             raise RuntimeError("Server is already running.")
         self._stop.clear()
         self.failure = ""
+        self.failure_level = ""
         self.address = None
         self.addresses.clear()
         self.thread = threading.Thread(target=self._run, name="LogScope receiver", daemon=True)
@@ -93,7 +95,21 @@ class LogScope:
                 settings.level, settings.received_level = current
                 self._emit("audit", event)
 
-    def _emit(self, kind, value):
+    def _fail(self, level: str, text: str, *, exc_info: bool = False) -> None:
+        self.failure_level = level
+        self.failure = text
+        self._emit(level, text, exc_info=exc_info)
+
+    def _emit(self, kind, value, *, exc_info=False):
+        # A full display queue at shutdown must not discard diagnostics.
+        if kind in DIAGNOSTIC_LEVELS:
+            logging.getLogger("LogScope").log(DIAGNOSTIC_LEVELS[kind], "%s", value, exc_info=exc_info)
+        elif kind in ("connected", "disconnected"):
+            logging.getLogger("LogScope").debug("Client %s %s", value, kind)
+        elif kind == "started":
+            logging.getLogger("LogScope").info("Listening on %s", self.config.socket.endpointSummary())
+        elif kind == "stopped" and not self.failure:
+            logging.getLogger("LogScope").info("Capture stopped")
         if self._stop.is_set():
             try:
                 self.events.put_nowait((kind, value))
@@ -191,7 +207,7 @@ class LogScope:
             clients[conn] = client
         except (OSError, ValueError) as exc:
             conn.close()
-            self._emit("warning", f"Cannot configure client {peer[0]}: {exc}")
+            self._emit("error", f"Cannot configure client {peer[0]}: {exc}")
             return
         self._emit("connected", client.event_peer)
         self._emit("clients", len(clients))
@@ -271,7 +287,7 @@ class LogScope:
                 except (ssl.SSLWantReadError, ssl.SSLWantWriteError, BlockingIOError):
                     raise
                 except OSError as exc:
-                    self._emit("warning", f"HTTP response failed for {client.peer[0]}: {exc}")
+                    self._emit("error", f"HTTP response failed for {client.peer[0]}: {exc}")
                     self._disconnect(sock, clients, selector, writer, flush=False)
                     return
                 client.response = client.response[sent:]
@@ -358,18 +374,17 @@ class LogScope:
                         self._emit("warning", f"TLS handshake or HTTP request timed out for {client.peer[0]}.")
                         self._disconnect(conn, clients, selector, writer, flush=False)
                     elif settings.idle_timeout and now - client.last_seen > settings.idle_timeout:
-                        self._emit("warning", f"Idle client {client.peer[0]} disconnected.")
+                        self._emit("info", f"Idle client {client.peer[0]} disconnected.")
                         self._disconnect(conn, clients, selector, writer)
             self._applyLevelChanges(writer)
             for conn in list(clients):
                 self._disconnect(conn, clients, selector, writer)
+        except RecordingError as exc:
+            self._fail("alert", str(exc))
         except (OSError, ValueError) as exc:
-            self.failure = str(exc)
-            self._emit("error", self.failure)
+            self._fail("critical", str(exc))
         except Exception:
-            logging.getLogger("LogScope").exception("Unexpected receiver failure")
-            self.failure = "Unexpected receiver failure; see application.log for traceback."
-            self._emit("error", self.failure)
+            self._fail("critical", "Unexpected receiver failure; see application.log for traceback.", exc_info=True)
         finally:
             if selector is not None:
                 for key in list(selector.get_map().values()):
@@ -379,8 +394,7 @@ class LogScope:
                 try:
                     writer.close()
                 except OSError as exc:
-                    self.failure = f"Cannot close log files: {exc}"
-                    self._emit("error", self.failure)
+                    self._fail("alert", f"Cannot close log files: {exc}")
             self._emit("stopped", None)
 
     def _disconnect(self, conn, clients, selector, writer, *, flush=True):

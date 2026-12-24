@@ -39,7 +39,6 @@ def startupPaths() -> StartupPaths:
     paths = StartupPaths(directory(locations.GenericDataLocation),
                          directory(locations.GenericConfigLocation),
                          directory(locations.GenericStateLocation) / "logscope.state")
-    print (paths)
     if not paths.configPath().exists() and not paths.state_file.exists():
         legacy = StartupPaths(directory(locations.GenericDataLocation, "LogScope"),
                               directory(locations.GenericConfigLocation, "LogScope"),

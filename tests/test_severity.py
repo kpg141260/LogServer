@@ -1,4 +1,5 @@
 """Independent Syslog severity thresholds and trusted level-change audit records."""
+import json
 import logging
 import os
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QDialog
 
-from common.logger import DIAGNOSTIC_LEVELS, MessageFileWriter, setDiagnosticLevel
+from common.logger import DIAGNOSTIC_LEVELS, ErrorLogger, MessageFileWriter, setDiagnosticLevel
 from core.config import ApplicationConfig, ConfigManager, validate
 from core.log_format import formatFileMessage
 from core.messages import LEVEL_EVENT_PREFIX, SEVERITIES, levelEvent, parseMessage, passesSeverity
@@ -27,6 +28,102 @@ PEER = ("192.0.2.1", 12345)
 
 
 class SeverityTests(unittest.TestCase):
+    def test_diagnostics_survive_full_ui_queue_at_shutdown(self):
+        config = ApplicationConfig()
+        config.logging.enabled = False
+        server = LogScope(config)
+        while not server.events.full():
+            server.events.put_nowait(("clients", 0))
+        server.stop()
+        with self.assertLogs("LogScope", level="DEBUG") as captured:
+            server._emit("warning", "packet rejected")
+            server._emit("info", "idle timeout")
+            server._emit("error", "response failed")
+        self.assertEqual([item.levelname for item in captured.records], ["WARNING", "INFO", "ERROR"])
+
+    def test_unexpected_receiver_failure_has_one_critical_traceback(self):
+        config = ApplicationConfig()
+        config.logging.enabled = False
+        server = LogScope(config)
+        with patch("core.server.selectors.DefaultSelector", side_effect=RuntimeError("selector failed")), \
+                self.assertLogs("LogScope", level="DEBUG") as captured:
+            server.start()
+            server.thread.join(3)
+        self.assertFalse(server.thread.is_alive())
+        self.assertEqual([r.levelname for r in captured.records], ["CRITICAL"])
+        self.assertIn("RuntimeError: selector failed", captured.output[0])
+        self.assertEqual(server.events.get_nowait(), ("critical", server.failure))
+
+    def test_received_log_records_keep_wire_severity_and_audit_notice(self):
+        with tempfile.TemporaryDirectory() as folder:
+            settings = ApplicationConfig().logging
+            settings.directory = folder
+            writer = MessageFileWriter(settings)
+            try:
+                handler = writer.handlers[settings.summary_file]
+                handler.setFormatter(logging.Formatter("%(levelname)s"))
+                for code in range(8):
+                    writer.write(parseMessage(f"<{184 + code}>event".encode(), PEER, "udp", "utf-8"))
+                writer.write(levelEvent(("info", "debug")))
+            finally:
+                writer.close()
+            levels = (Path(folder) / settings.summary_file).read_text(encoding="utf-8").splitlines()
+            self.assertEqual(levels, [*SEVERITIES, "NOTICE"])
+
+    def test_all_server_notice_levels_match_reopened_application_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = StartupPaths(root / "data", root / "config", root / "state.json")
+            manager = ConfigManager(paths.configPath())
+            manager.config.general.persist = False
+            manager.config.logging.level = "debug"
+            logger = logging.getLogger("LogScope")
+            self.addCleanup(logger.setLevel, logger.level)
+            self.addCleanup(setattr, logger, "propagate", logger.propagate)
+            diagnostic = ErrorLogger(manager.config, root)
+            window = MainWindow(ApplicationSetup(manager, paths))
+            try:
+                for level in SEVERITIES:
+                    window._notice(level, f"sample {level}")
+                lines = (root / "application.log").read_text(encoding="utf-8").splitlines()
+                self.assertEqual([line.split(" - ")[1] for line in lines], list(SEVERITIES))
+                self.assertEqual([logFields(line)["severity"] for line in lines], list(SEVERITIES))
+                self.assertEqual(window.error.text(), "sample WARNING")
+                self.assertEqual([logFields(line)["severity"] for line in window.log.toPlainText().splitlines()],
+                                 list(SEVERITIES))
+            finally:
+                window.close()
+                diagnostic.shutdown()
+
+    def test_explicit_json_severity_and_syslog_keywords_override_message_text(self):
+        for code, keyword in enumerate(("emerg", "alert", "crit", "err", "warn", "notice", "info", "debug")):
+            for value in (code, str(code), keyword):
+                with self.subTest(value=value):
+                    raw = json.dumps({"message": "ERROR in payload", "severity": value}).encode()
+                    message = parseMessage(raw, PEER, "tcp", "utf-8")
+                    self.assertEqual(message.level, SEVERITIES[code])
+                    self.assertEqual(logFields(formatFileMessage(message, ApplicationConfig().logging))["severity"],
+                                     SEVERITIES[code])
+            plain = f"[{keyword}] test"
+            self.assertEqual(parseMessage(plain.encode(), PEER, "tcp", "utf-8").level, SEVERITIES[code])
+            self.assertEqual(logFields(plain)["severity"], SEVERITIES[code])
+        for value in (True, False, 8, -1, 1.0, "10"):
+            raw = json.dumps({"level": value, "message": "test"}).encode()
+            self.assertEqual(parseMessage(raw, PEER, "tcp", "utf-8").level, "INFO")
+        self.assertEqual(parseMessage(b'{"device":"alert","message":"ready"}', PEER, "tcp", "utf-8").level, "INFO")
+
+    def test_invalid_window_geometry_is_one_recoverable_warning(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = StartupPaths(root / "data", root / "config", root / "state.json")
+            paths.state_file.write_text('{"version":1,"geometry":""}', encoding="utf-8")
+            manager = ConfigManager(paths.configPath())
+            with self.assertLogs("LogScope", level="WARNING") as captured:
+                window = MainWindow(ApplicationSetup(manager, paths))
+            window.close()
+            self.assertEqual([record.levelname for record in captured.records], ["WARNING"])
+            self.assertIn("Cannot restore window state", captured.output[0])
+
     def test_every_syslog_severity_minimum_and_diagnostic_mapping(self):
         logger = logging.getLogger("test-syslog-levels")
         for index, minimum in enumerate(SEVERITIES):

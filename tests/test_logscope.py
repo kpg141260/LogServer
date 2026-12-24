@@ -95,7 +95,7 @@ class ProjectTest(unittest.TestCase):
             try:
                 found, value = self.server.events.get(timeout=0.05)
             except queue.Empty:
-                if self.server.failure and kind != "error":
+                if self.server.failure and kind != self.server.failure_level:
                     self.fail(self.server.failure)
                 continue
             if found == kind:
@@ -321,7 +321,7 @@ class ProjectTest(unittest.TestCase):
                 self.assertIn("Client limit", self.event("warning"))
                 self.assertEqual(second.recv(1), b"")
             first.sendall(b"partial on idle")
-            self.assertIn("Idle client", self.event("warning"))
+            self.assertIn("Idle client", self.event("info"))
             self.assertEqual(self.event("message").text, "partial on idle")
 
     def test_bind_error_reports_without_traceback(self):
@@ -332,8 +332,8 @@ class ProjectTest(unittest.TestCase):
             config.socket.port = occupied.getsockname()[1]
             self.server = LogScope(config)
             self.server.start()
-            error = self.event("error")
-            self.assertTrue(error)
+            error = self.event("critical")
+            self.assertIn("Cannot start TCP listener", error)
             self.server.thread.join(3)
             self.assertFalse(self.server.thread.is_alive())
 
@@ -344,7 +344,7 @@ class ProjectTest(unittest.TestCase):
         config.logging.directory = str(bad)
         self.server = LogScope(config)
         self.server.start()
-        self.assertTrue(self.event("error"))
+        self.assertTrue(self.event("critical"))
         self.server.thread.join(3)
         self.assertFalse(self.server.thread.is_alive())
         self.assertEqual(bad.read_text(), "keep")
@@ -355,7 +355,7 @@ class ProjectTest(unittest.TestCase):
         server = self.start(config)
         with patch("logging.FileHandler.emit", side_effect=OSError("disk full")), socket.create_connection(server.address[:2], timeout=2) as client:
                 client.sendall(b"ERROR important\n")
-                self.assertEqual(self.event("error"), "disk full")
+                self.assertEqual(self.event("alert"), "disk full")
                 server.thread.join(3)
         self.assertFalse(server.thread.is_alive())
         self.assertEqual(server.failure, "disk full")
@@ -802,6 +802,7 @@ class ProjectTest(unittest.TestCase):
             window.startServer()
             pump_until(lambda: window.server is None)
             self.assertTrue(window.error.text())
+            self.assertIn("server APP [CRITICAL] - Cannot start TCP listener", window.log.toPlainText())
             self.assertFalse(window.error.isHidden())
             self.assertTrue(window.start_action.isEnabled())
             window.close()

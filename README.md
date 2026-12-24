@@ -90,7 +90,7 @@ Accepted message content:
 
 - Plain text, including common severity words such as `DEBUG`, `INFO`, `WARNING`, `ERROR`, and `CRITICAL`.
 - LogScope recognises priority, facility, hostname, application, process ID, origin timestamp, message ID and structured data in RFC 3164 and RFC 5424 text when present. The original Syslog text is preserved in display and saved records. If a router sends a program tag such as `kernel:` immediately after the timestamp, the device name stays blank. Filter by the sender IP in that case. RFC 5424 time is available as DTS. RFC 3164 omits year and timezone, so enable **Use local timestamp** to give these events a sortable reception time for log merging. Nonstandard headers remain readable as text.
-- JSON objects with `message` or `msg`, and optional `level` or `severity`. Additional fields remain visible and are saved.
+- JSON objects with `message` or `msg` and an optional `level` or `severity`. A recognised severity name, keyword or number from 0 to 7 takes precedence over words in the message. Numeric strings such as `"0"` also work. Additional fields remain visible and are saved.
 
 Examples of message content:
 
@@ -203,9 +203,37 @@ Per-client file names use a stable hash of the socket IP address. Connections fr
 
 ### Severity thresholds and audit events
 
-**Preferences > Log Files** provides two independent severity thresholds, both restricted to the eight standard Syslog levels: EMERGENCY (0), ALERT (1), CRITICAL (2), ERROR (3), WARNING (4), NOTICE (5), INFO (6), DEBUG (7). The application diagnostic level defaults to INFO; the received-event minimum defaults to DEBUG, preserving all received severities on existing configurations. WARN and FATAL input aliases are normalised to WARNING and CRITICAL. Selecting WARNING, for example, admits severity 0–4 and discards NOTICE, INFO and DEBUG before display and file writing. This is an ingestion threshold, not the per-pane display filter: excluded events cannot be recovered by clearing a filter later.
+**Preferences > Log Files** provides two independent thresholds using the [RFC 5424 severity list](#rfc-5424-severity-list). The application diagnostic level defaults to INFO. The received-event minimum defaults to DEBUG, admitting all eight levels. Selecting WARNING admits levels 0–4 and discards NOTICE, INFO and DEBUG before display and file writing. Clearing a pane’s display filter cannot recover discarded events.
 
 Both thresholds apply when preferences are saved (a running receiver processes changes before subsequent socket events; other socket/file settings still require Stop and Start). A successful capture start records its initial levels and every actual change records the previous and new levels as a timestamped, local `NOTICE` audit event in **All clients**, regardless of either threshold or display filters. Audits are written to the combined received log or `server-events.log` in per-client mode, using the same rotation settings. Changes while stopped are also recorded using the current file settings. File logging explicitly disabled means no received/audit file writes; audit events still appear in All clients. Audit records are excluded from the client/message count and cannot be created by an incoming JSON audit flag. They remain visible when re-opening the audit log and applying display filters.
+
+### RFC 5424 Severity List
+
+Lower numbers indicate more severe events. LogScope displays Informational as `INFO`. The examples are illustrative. Each sender assigns its own severity.
+
+| Numeric Value | Keyword | Meaning / Description | Practical Example |
+| --- | --- | --- | --- |
+| **0** | **Emergency** (emerg) | The entire system is unusable. | A kernel panic, total database corruption, or a router that fails to boot. |
+| **1** | **Alert** (alert) | Immediate action is needed to prevent system failure or data loss. | The ISP link goes down, the primary power supply fails, or free disk space reaches 0%. |
+| **2** | **Critical** (crit) | A key service or subsystem has failed, though the rest of the system may still be running. | DNS or DHCP crashes, or a RAID array degrades to a single drive. |
+| **3** | **Error** (err) | A module or operation fails. The system can usually recover or continue running. | A proxy fails to load a website, a login fails due to incorrect credentials, or a database connection drops. |
+| **4** | **Warning** (warn) | The system is still working, but a condition may lead to an error if left unresolved. | Disk usage reaches 85%, CPU temperature is high, or Pi-hole blocks a suspicious domain. |
+| **5** | **Notice** (notice) | A normal but significant event is worth recording for tracking or auditing. | A user logs in, a network interface goes up or down, or a scheduled backup completes. |
+| **6** | **Informational** (info) | A routine message records normal system activity. | Pi-hole resolves a DNS query, a DHCP server grants a lease, or a service starts successfully. |
+| **7** | **Debug** (debug) | Detailed diagnostic information helps developers or administrators troubleshoot a problem. | A trace of function calls, variable values, or detailed packet inspection logs. |
+
+### How LogScope classifies events
+
+LogScope preserves the sender’s Syslog priority or GELF level. For text and JSON, it recognises the keywords above and treats `FATAL` as `CRITICAL`. Unlabelled messages default to `INFO`.
+
+- **EMERGENCY** means LogScope cannot continue. **ALERT** calls for immediate action because a log write or close failed and records may be lost.
+- **CRITICAL** means the receiver failed to start or stopped unexpectedly. **ERROR** means an individual operation failed, such as loading a file, merging logs or sending an HTTP response.
+- **WARNING** covers rejected input, client limits and recoverable state problems. **NOTICE** covers capture and level audits and successful recovery of legacy window geometry.
+- **INFO** covers listener startup, clean shutdown and configured idle disconnects. **DEBUG** includes individual client connections and window-state details.
+
+Only warnings and more severe server diagnostics appear in the error banner. Reopen `application.log` to filter its entries by severity.
+
+### Log format
 
 **Preferences > Log Format** controls live socket text and saved received-log records, and shows a colored example as you toggle the options. The preview uses the file-pane colors for severity, timestamps, IP addresses, numbers and highlight keywords:
 

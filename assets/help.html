@@ -28,6 +28,11 @@ h4 {
 th { 
     text-align: left; 
 }
+.severity-list td {
+    font-family: Tahoma, Verdana, sans-serif;
+    font-weight: normal;
+    vertical-align: top;
+}
 code { 
     font-family: monospace; 
     font-size: 14px; 
@@ -78,6 +83,7 @@ note {
 <ul>
     <li><a href="#socket-configuration">Socket Configuration</a></li>
     <li><a href="#Log Files">Log File Configuration</a></li>
+    <li><a href="#rfc-5424-severity-list">RFC 5424 Severity List</a></li>
     <li><a href="#Log Format">General Log Format Configuration</a></li>
     <li><a href="#Format Options">Optional Log Format Configuration</a></li>
     <li><a href="#Keyword Brackets">Configuration of Keyword Brackets</a></li>
@@ -135,7 +141,7 @@ note {
     <li>UDP clients send one message per datagram.</li>
     <li>Plain text, JSON, RFC 3164 and RFC 5424 Syslog are supported.</li>
     <li>Optional GELF, TLS and HTTP/HTTPS listeners are configurable in Additional listeners.</li>
-    <li>In JSON, use <code>message</code> or <code>msg</code> for the message, and optionally <code>level</code> or <code>severity</code> for its severity.</li></ul> 
+    <li>In JSON, use <code>message</code> or <code>msg</code> for the message. An explicit <code>level</code> or <code>severity</code> accepts a severity name, keyword or number from 0 to 7, including numeric strings. A recognised value takes precedence over words in the message.</li></ul>
 <p>Socket and file-logging preferences take effect the next time you start the server, except both severity levels, which apply on saving Preferences. Appearance and display preferences apply immediately.</p>
 
 <ul>
@@ -283,7 +289,7 @@ note {
 <h4>Application diagnostics</h4>
 <dl>
 <dt><strong>Application diagnostic level</strong></dt>
-<dd><p>Chooses the minimum severity written by the internal logger (default INFO). Both severity selectors use the eight standard Syslog levels: EMERGENCY, ALERT, CRITICAL, ERROR, WARNING, NOTICE, INFO and DEBUG, in descending severity. Application diagnostics do not affect incoming event admission.</p></dd>
+<dd><p>Chooses the minimum severity written by the internal logger (default INFO). Both severity selectors use the eight levels in the <a href="#rfc-5424-severity-list">RFC 5424 severity list</a>. Application diagnostics do not affect incoming event admission.</p></dd>
 <dt><strong>Minimum received severity</strong></dt>
 <dd><p>Defaults to DEBUG (all standard severity levels). WARNING admits EMERGENCY, ALERT, CRITICAL, ERROR and WARNING; discards less-severe events before they enter the display or files. Both level settings apply on saving Preferences, without restarting capture. The status bar shows the RX minimum separately.</p></dd>
 <dt><strong>Level audit events</strong></dt>
@@ -291,6 +297,30 @@ note {
 <dt><strong>Truncate application log</strong></dt>
 <dd><p>Immediately empties the active <code>application.log</code> in LogScope's operating-system application data folder. Logging continues into the same file, so new diagnostic messages can appear after it is cleared. Received-message files, rotated diagnostic backups and rotated received-message backups are kept. The Preferences dialog reports <strong>Application log truncated.</strong> on success, or an error if the log is unavailable or cannot be cleared. This button acts immediately without requiring <strong>OK</strong>; <strong>Cancel</strong> cannot restore cleared entries.</p></dd>
 </dl>
+
+<h4 id="rfc-5424-severity-list"><a name="rfc-5424-severity-list"></a>RFC 5424 Severity List</h4>
+<p>Lower numbers indicate more severe events. LogScope displays Informational as <code>INFO</code>. The examples are illustrative. Each sender assigns its own severity.</p>
+<table class="severity-list" border="1" cellspacing="0" cellpadding="5" width="100%">
+<tr><th width="12%">Numeric Value</th><th width="18%">Keyword</th><th width="32%">Meaning / Description</th><th width="38%">Practical Example</th></tr>
+<tr><td><strong>0</strong></td><td><strong>Emergency</strong> (emerg)</td><td>The entire system is unusable.</td><td>A kernel panic, total database corruption, or a router that fails to boot.</td></tr>
+<tr><td><strong>1</strong></td><td><strong>Alert</strong> (alert)</td><td>Immediate action is needed to prevent system failure or data loss.</td><td>The ISP link goes down, the primary power supply fails, or free disk space reaches 0%.</td></tr>
+<tr><td><strong>2</strong></td><td><strong>Critical</strong> (crit)</td><td>A key service or subsystem has failed, though the rest of the system may still be running.</td><td>DNS or DHCP crashes, or a RAID array degrades to a single drive.</td></tr>
+<tr><td><strong>3</strong></td><td><strong>Error</strong> (err)</td><td>A module or operation fails. The system can usually recover or continue running.</td><td>A proxy fails to load a website, a login fails due to incorrect credentials, or a database connection drops.</td></tr>
+<tr><td><strong>4</strong></td><td><strong>Warning</strong> (warn)</td><td>The system is still working, but a condition may lead to an error if left unresolved.</td><td>Disk usage reaches 85%, CPU temperature is high, or Pi-hole blocks a suspicious domain.</td></tr>
+<tr><td><strong>5</strong></td><td><strong>Notice</strong> (notice)</td><td>A normal but significant event is worth recording for tracking or auditing.</td><td>A user logs in, a network interface goes up or down, or a scheduled backup completes.</td></tr>
+<tr><td><strong>6</strong></td><td><strong>Informational</strong> (info)</td><td>A routine message records normal system activity.</td><td>Pi-hole resolves a DNS query, a DHCP server grants a lease, or a service starts successfully.</td></tr>
+<tr><td><strong>7</strong></td><td><strong>Debug</strong> (debug)</td><td>Detailed diagnostic information helps developers or administrators troubleshoot a problem.</td><td>A trace of function calls, variable values, or detailed packet inspection logs.</td></tr>
+</table>
+
+<h4>How LogScope classifies events</h4>
+<p>LogScope preserves the sender’s Syslog priority or GELF level. For text and JSON, it recognises the keywords above and treats <code>FATAL</code> as <code>CRITICAL</code>. Unlabelled messages default to <code>INFO</code>.</p>
+<ul>
+<li><strong>EMERGENCY</strong> means LogScope cannot continue. <strong>ALERT</strong> calls for immediate action because a log write or close failed and records may be lost.</li>
+<li><strong>CRITICAL</strong> means the receiver failed to start or stopped unexpectedly. <strong>ERROR</strong> means an individual operation failed, such as loading a file, merging logs or sending an HTTP response.</li>
+<li><strong>WARNING</strong> covers rejected input, client limits and recoverable state problems. <strong>NOTICE</strong> covers capture and level audits and successful recovery of legacy window geometry.</li>
+<li><strong>INFO</strong> covers listener startup, clean shutdown and configured idle disconnects. <strong>DEBUG</strong> includes individual client connections and window-state details.</li>
+</ul>
+<p>Only warnings and more severe server diagnostics appear in the error banner. Reopen <code>application.log</code> to filter its entries by severity.</p>
 
 <h4>Save and apply changes</h4>
 <p>Choose <strong>OK</strong> to validate and save the preferences. Changes to received-message file settings other than the severity thresholds take effect at the next <strong>Start</strong>; if capture is running, select <strong>Stop</strong>, wait for it to finish, then select <strong>Start</strong>. Saving a different folder or file mode does not move or rewrite existing files. <strong>Cancel</strong> discards unsaved settings, while an application-log truncation already performed remains in effect.</p>

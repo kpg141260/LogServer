@@ -12,6 +12,7 @@ from threading import RLock
 from PySide6.QtCore import QByteArray, QDataStream, QIODevice, QRect, QSaveFile, Qt
 from PySide6.QtGui import QGuiApplication
 
+from common.logger import DIAGNOSTIC_LEVELS
 
 _STATE_LOCK = RLock()
 
@@ -121,7 +122,7 @@ class AppStateManager:
             self._write_state(state)
             return True
         except (OSError, RuntimeError, ValueError) as exc:
-            self._logger.warning("Cannot save window state to %s: %s", self._path, exc)
+            self._logger.error("Cannot save window state to %s: %s", self._path, exc)
             return False
 
     def restoreWindow(self, window, key: str = "main") -> bool:
@@ -199,32 +200,28 @@ class AppStateManager:
 
 
     def _recover_legacy_geometry(self, window, geometry: bytes) -> None:
-        try:
-            stream = QDataStream(QByteArray(geometry))
-            stream.setVersion(QDataStream.Version.Qt_4_0)
-            if stream.readUInt32() != 0x1D9D0CB:
-                raise ValueError("Invalid Qt geometry signature")
-            version, minor = stream.readUInt16(), stream.readUInt16()
-            if version not in (1, 2, 3):
-                raise ValueError(f"Unsupported Qt geometry version {version}.{minor}")
-            frame, normal, current = QRect(), QRect(), QRect()
-            stream >> frame >> normal
-            stream.readInt32()  # Screen index is handled by the saved screen name.
-            maximized, fullscreen = stream.readUInt8(), stream.readUInt8()
-            if version >= 2:
-                stream.readInt32()  # Saved screen width can cause Qt to reject restoration.
-            if version >= 3:
-                stream >> current
-            rect = current if version >= 3 and not (maximized or fullscreen) else normal
-            if stream.status() != QDataStream.Status.Ok or not rect.isValid():
-                raise ValueError("Truncated or invalid Qt geometry rectangle")
-            window.setGeometry(rect)
-            if fullscreen:
-                window.setWindowState(Qt.WindowState.WindowFullScreen)
-            elif maximized:
-                window.setWindowState(Qt.WindowState.WindowMaximized)
-            self._logger.warning("Recovered legacy window geometry from %s: x=%s y=%s width=%s height=%s", self._path,
-                           rect.x(), rect.y(), rect.width(), rect.height())
-        except (ValueError, TypeError, RuntimeError) as exc:
-            self._logger.critical("Legacy window geometry recovery failed for %s: %s", self._path, exc)
-            raise
+        stream = QDataStream(QByteArray(geometry))
+        stream.setVersion(QDataStream.Version.Qt_4_0)
+        if stream.readUInt32() != 0x1D9D0CB:
+            raise ValueError("Invalid Qt geometry signature")
+        version, minor = stream.readUInt16(), stream.readUInt16()
+        if version not in (1, 2, 3):
+            raise ValueError(f"Unsupported Qt geometry version {version}.{minor}")
+        frame, normal, current = QRect(), QRect(), QRect()
+        stream >> frame >> normal
+        stream.readInt32()  # Screen index is handled by the saved screen name.
+        maximized, fullscreen = stream.readUInt8(), stream.readUInt8()
+        if version >= 2:
+            stream.readInt32()  # Saved screen width can cause Qt to reject restoration.
+        if version >= 3:
+            stream >> current
+        rect = current if version >= 3 and not (maximized or fullscreen) else normal
+        if stream.status() != QDataStream.Status.Ok or not rect.isValid():
+            raise ValueError("Truncated or invalid Qt geometry rectangle")
+        window.setGeometry(rect)
+        if fullscreen:
+            window.setWindowState(Qt.WindowState.WindowFullScreen)
+        elif maximized:
+            window.setWindowState(Qt.WindowState.WindowMaximized)
+        self._logger.log(DIAGNOSTIC_LEVELS["notice"], "Recovered legacy window geometry from %s: x=%s y=%s width=%s height=%s",
+                         self._path, rect.x(), rect.y(), rect.width(), rect.height())

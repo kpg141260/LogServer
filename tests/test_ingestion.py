@@ -492,7 +492,7 @@ class LoopbackTests(unittest.TestCase):
         warnings = []
         while True:
             kind, value = server.events.get(timeout=3)
-            self.assertNotIn(kind, ("message", "error", "stopped"), value)
+            self.assertNotIn(kind, ("message", "error", "critical", "alert", "emergency", "stopped"), value)
             if kind == "warning":
                 warnings.append(value)
             if kind == "disconnected":
